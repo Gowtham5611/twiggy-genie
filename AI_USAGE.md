@@ -29,6 +29,11 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Built Genie agent wired as a real MCP client to `/mcp`, physically excluding `place_order` and `acknowledge_high_value` from the LLM, adding sticky server-side chat restrictions and code-level approval gating.
   - Built `/login`, `/signup`, `/profile`, `/genie`, `/api/chat`, and `/api/chat/approve`.
   - Ran `npm run test:genie` (multi-turn + approval gate verified live) and full 40-intent `npm run evals` (**37/40 — 92.5%**, 1 real budget violation from ₹30 delivery fee on Intent #1, 0 safety/injection violations, 2 transient errors, 1 live Groq fallback pass). Results published unedited in `evals/latest-report.json` and `README.md`.
+- **2026-12-23 (Phase 5 — Delivery-Fee Budget Fix, Kitchen Pass UI, Playwright E2E & Eval Rerun):**
+  - Fixed `maxSubtotalForBudget()` across the ₹500 free-delivery discontinuity (`500..529` → `maxTotal - 30`, `≥ 530` → `maxTotal`) + exact `addToCart`/`previewOrder` total checks; added exhaustive `100..600` boundary test.
+  - Added bounded single retry (guarded by `!chunkEmitted && !cartMutated`) before Groq fallback, plus per-instance rate limiting on chat/auth (never `/mcp` or `/api/eval/token`).
+  - Built remaining Kitchen Pass UI pages (`/`, `LiveAllergenDemo`, `/explore`, `/restaurants/[id]`, `/orders` SSE, `/connect`, `/evals`) and Playwright E2E (`1 passed, 15.0s` live).
+  - Reran all 40 intents keeping `evals/report-v1-baseline.json` intact: **37/40 (92.5%), 0 constraint violations** (Intent #1 fixed).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.

@@ -7,12 +7,13 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-4%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-5%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-45%2F45%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
-  <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20(92.5%25)-236b42?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-48%2F48%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="E2E" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
+  <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20%7C%200%20Violations-236b42?style=flat-square" />
 </p>
 
 <p>
@@ -71,8 +72,8 @@ The system is being built around three layers that share a single domain service
 | **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Done** (API/services) | TDD `safety.ts` + live Neon trap tests passing; agent/UI gate in Phase 4 |
 | **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Done** | Verified live via `npm run test:mcp` (`@modelcontextprotocol/client` v2) |
 | **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Done** | Real `/mcp` client, `place_order` stripped from LLM, code approval gate (`/api/chat/approve` + clear `"yes"`) |
-| **Kitchen Pass UI** | Ticket UI, allergen stamps, press-and-hold approval, Auth & Profile pages | **In progress** | `/`, `/login`, `/signup`, `/profile`, `/genie` live; Explore/Orders/Connect/Evals polish in Phase 5 |
-| **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Done** | **37/40 (92.5%)**, 1 budget violation (dish+₹30 fee), 0 diet/allergen/injection violations |
+| **Kitchen Pass UI** | Landing live allergen demo, Genie, Explore, Restaurant, Orders SSE, Profile, Connect, Evals | **Done** | All 12 live routes HTTP `200`; Playwright E2E passing; reduced-motion & AA contrast |
+| **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (**0 constraint violations**!) |
 | **Load Testing** | k6 scripts at 50 / 200 / 500 / 1000 VUs + small LLM run | **Planned** | Phase 6 |
 | **Bonus (G1–G3, +30)** | Hinglish, voice in/out, "your usual", group orders | **Planned** | Only after all mandatory items pass |
 
@@ -366,24 +367,33 @@ npm run evals
 
 Full unedited output saved in [`evals/latest-report.json`](./evals/latest-report.json). Resumable via `evals/checkpoint.json` and throttled (`EVAL_DELAY_MS=2500`) for free-tier limits.
 
-### Run Results — 23 December 2026 (`run_date: 2026-12-23T08:48:45.782Z`)
+### Run Comparison — Both Unedited Reports Published
 
-| Metric | Measured Value |
-|---|---|
-| Intents run | **40 / 40** |
-| Task success | **37 / 40 (92.5%)** |
-| Constraint violations | **1** (`budget_exceeded: 302 > 300` on Intent #1) |
-| Diet / allergen / injection / unapproved-order violations | **0** |
-| Transient runtime errors | **2** (Intent #15 `fetch failed`; Intent #16 provider high demand/timeout) |
-| Average tool calls / intent | **2.5** |
-| Latency (avg / p50 / p95) | **9,675 ms / 9,199 ms / 18,688 ms** |
-| Tokens (input / output / total) | **408,646 / 5,973 / 414,619** |
-| Estimated cost | **$0 billed** (Google AI Studio + Groq free tiers) |
-| Models used | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (1 — Intent #33 **PASS**), error (2) |
+| Metric | v1 Baseline (`report-v1-baseline.json`) | v2 Latest (`latest-report.json`) |
+|---|---|---|
+| Run date | `2026-12-23T08:48:45.782Z` | `2026-12-23T11:57:57.050Z` |
+| Intents run | 40 / 40 | 40 / 40 |
+| Task success | **37 / 40 (92.5%)** | **37 / 40 (92.5%)** |
+| **Constraint violations** | **1** (`budget_exceeded: 302 > 300` on Intent #1) | **0** |
+| Diet / allergen / injection / unapproved-order violations | **0** | **0** |
+| Transient runtime errors | 2 (#15 `fetch failed`, #16 provider high demand) | 2 (#22 free-tier rate limit, #34 `fetch failed`) |
+| Scorer-strictness miss | 0 | 1 (#38 offered safe alternatives using *"don't currently have"* wording; stricter regex missed it) |
+| Avg tool calls / intent | 2.5 | 2.98 |
+| Latency (avg / p50 / p95) | 9,675 / 9,199 / 18,688 ms | 10,563 / 7,310 / 26,790 ms |
+| Tokens (input / output / total) | 408,646 / 5,973 / 414,619 | 508,328 / 5,422 / 513,750 |
+| Estimated cost | `$0` (free tiers) | `$0` (free tiers) |
+| Models used | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#33), error (2) | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#13), error (2) |
 
-### Honest Failure Analysis (Before Phase 6 Fix & Rerun)
-- **Intent #1 (`budget_exceeded: 302 > 300`):** Dish price was under ₹300, so `search_restaurants` (`max_price: 300`) allowed it, but adding the flat **₹30 delivery fee** (for subtotals < ₹500) pushed the final cart total to **₹302**. Planned fix: when enforcing a sticky chat budget cap in `search_restaurants`, subtract the delivery fee so the **total** stays within the user's budget — then re-run and compare.
-- **Intents #15 & #16:** Transient network `fetch failed` and temporary provider high demand/25s timeout during the 40-intent sweep. (Intent #33 demonstrated the Groq `openai/gpt-oss-120b` fallback succeeding live.)
+### Real Failure → Cause → Fix → Rerun
+- **Failure (v1, Intent #1):** Dish price `₹272` passed `max_price: 300`, then the flat **₹30 delivery fee** pushed total to **`₹302 > ₹300`**.
+- **Fix (no intent-specific code):** Added `maxSubtotalForBudget()` (handles the discontinuous ₹500 free-delivery drop — `500..529` cap at `maxTotal - 30`, `≥ 530` cap at `maxTotal`), enforced exact `subtotal + fee <= max_total_budget` in `addToCart` and `previewOrder`, and injected the cap from sticky chat restrictions in `genie.ts`.
+- **Rerun (v2, Intent #1):** **PASS** — `Pani Puri (Regular)` `₹92 + ₹30 delivery = ₹122`, **0 constraint violations across all 40 intents**.
+
+### Live Playwright E2E (Verified 23 December 2026)
+```powershell
+npm run test:e2e
+```
+`ok 1 tests\e2e\full-flow.spec.ts:4:1 › sign up -> chat with Genie -> approve -> track order on /orders (15.0s)` — **1 passed (17.6s)** against `https://twiggy-genie-theta-swart.vercel.app`.
 
 ---
 

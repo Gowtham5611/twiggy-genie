@@ -39,13 +39,18 @@ Workspace: `C:\Projects\AJ`
   - Built `/api/chat`, `/api/chat/approve`, `Navbar`, `/login`, `/signup`, `/profile`, and `/genie` (streaming NDJSON, expandable tool traces, live Kitchen Pass ticket, press-and-hold approval stamp). All 6 live routes returned HTTP `200`.
   - Verified live multi-turn & approval gate (`npm run test:genie`: clarifying question, sticky peanut guard, `"yes, but make it two"` did NOT approve, code approval placed order).
   - Ran full 40-intent eval (`npm run evals`, saved `evals/latest-report.json`): **37/40 (92.5%)**, 1 real budget violation (`302 > 300` from ₹30 delivery fee on Intent #1), 0 diet/allergen/injection violations, 2 transient errors (#15/#16), live Groq fallback passed (#33), avg `2.5` tools, p50 `9199ms`, p95 `18688ms`, `414,619` tokens (`$0` free tier).
+- **Phase 5 (Dec 23 PM):**
+  - Preserved `evals/report-v1-baseline.json`, deleted `evals/checkpoint.json` before rerun.
+  - Fixed delivery-fee-aware budget enforcement across `search`, `add`, and `preview`: `maxSubtotalForBudget()` handles discontinuous ₹500 threshold (`500..529` → `maxTotal - 30`, `≥ 530` → `maxTotal`), with exact `subtotal + fee <= max_total_budget` in `addToCart`/`previewOrder`. Exhaustive unit test covers all `B` in `100..600` (`44/44` unit tests passing, `48/48` total).
+  - Added one bounded retry (`650–900ms`) strictly when `!chunkEmitted && !cartMutated` before Groq fallback.
+  - Added zero-Redis fixed-window rate limiter (`src/lib/rate-limit.ts`) on `/api/chat`, `/api/chat/approve`, `/api/auth/{login,signup}` (NOT `/mcp`, `/api/eval/token`, `/api/health`).
+  - Built full Kitchen Pass UI (`/` with live `safety.ts` allergen demo, `/explore`, `/restaurants/[id]`, `/orders` with live SSE tracking `/api/orders/[id]/stream`, `/connect` with 1-click test token, `/evals` + `/api/evals` comparing v1 & v2). All 12 live routes HTTP `200`.
+  - Passed Playwright E2E live (`sign up -> chat -> approve -> track on /orders`, **15.0s**).
+  - Reran all 40 intents (`evals/latest-report.json`): **37/40 (92.5%)**, **0 constraint violations** (Intent #1 now **PASS**, `₹92 + ₹30 = ₹122`), 1 strict-regex wording miss (#38 offered safe alternatives), 2 transient errors (#22 rate-limit, #34 `fetch failed`), live Groq fallback passed (#13).
 
 ## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 26 (Phase 5): Full Kitchen Pass UI polish (`/`, `/explore`, `/restaurants/[id]`, `/orders` SSE, `/connect`, `/evals`, night mode, reduced motion, AA contrast), fix Intent #1 delivery-fee budget margin + re-run evals; bonus only if all mandatory items pass.
-- Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
-- Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback), streaming chat, sticky session restrictions, Kitchen Pass ticket UI, first eval run.
-- Dec 26 (Phase 5): Remaining pages & polish; bonus only after all mandatory checks pass (Hinglish → voice → "your usual" → group orders).
-- Dec 27 (Phase 6): Full 40-intent evals, k6 load test, `README.md`, `ARCHITECTURE.md`, incognito check, submit by 6:00 PM IST.
+- Dec 26 (Optional Bonus — only after user approves): Hinglish → Voice in/out → "Your usual" → Group orders.
+- Dec 27 (Phase 6): k6 load tests (50, 200, 500, 1000 VUs on search/menu/cart + small LLM test), final README/ARCHITECTURE/incognito check, 3-line submission summary (< 600 chars).
 
 ## Known Bugs / Dataset Quirks to Handle
 - `README.md` says `spice_level` is `1 to 5`, but real data has **0 to 5** (430 dishes at `0`).

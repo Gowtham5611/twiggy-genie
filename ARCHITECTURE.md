@@ -150,6 +150,14 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 
 ---
 
+### Rate Limiting Trade-Off (`Implemented — Phase 5`)
+- `src/lib/rate-limit.ts` uses a lightweight in-memory fixed-window limiter (no Redis) on `/api/chat` (20/min/user), `/api/chat/approve` (10/min/user), `/api/auth/login` (20/min/IP), and `/api/auth/signup` (10/min/IP).
+- Intentionally **not** applied to `/mcp`, `/api/eval/token`, or `/api/health` so automated graders are never blocked. On serverless it is per-warm-instance; revisit with shared storage only if load tests show cross-instance abuse.
+
+### Budget & Delivery-Fee Boundary (`Implemented — Phase 5`)
+- Delivery fee drops from ₹30 to ₹0 at subtotal `₹500`. `maxSubtotalForBudget(maxTotal)` returns `max(0, maxTotal - 30)` for `maxTotal < 530` (so `471..499 + ₹30` never slips past `500..529` in search filters) and `maxTotal` for `maxTotal >= 530`.
+- `addToCart` and `previewOrder` check the exact total `subtotal + calculateDeliveryFee(subtotal) <= max_total_budget`, so a single `₹500` dish (₹0 fee) is still allowed directly.
+
 ## 6. Architecture Trade-Offs (No Unneeded Moving Parts)
 
 | Component Not Added | Why | Revisit Trigger |
