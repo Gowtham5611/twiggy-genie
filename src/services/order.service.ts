@@ -67,6 +67,8 @@ export interface PreviewOrderInput {
   acknowledge_high_value?: boolean;
   /** Optional explicit total-budget cap (incl. delivery fee) stated in chat. */
   max_total_budget?: number;
+  /** Optional explicit delivery-time cap (ETA minutes) stated in chat. */
+  max_eta_minutes?: number;
 }
 
 export interface PreviewOrderResult {
@@ -124,6 +126,19 @@ export async function previewOrder(
       `${unsafeItem.name} is not safe under your current profile/restrictions: ${unsafeItem.safety_reasons.join(' ')}`,
       422,
       alts,
+    );
+  }
+
+  // Hard check when caller passes an explicit delivery-time cap (ETA minutes).
+  if (
+    input.max_eta_minutes !== undefined &&
+    input.max_eta_minutes > 0 &&
+    cart.restaurant.eta_minutes > input.max_eta_minutes
+  ) {
+    throw new AppError(
+      'ETA_EXCEEDED',
+      `Estimated delivery time (~${cart.restaurant.eta_minutes} minutes) exceeds your ${input.max_eta_minutes}-minute limit.`,
+      422,
     );
   }
 

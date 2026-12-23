@@ -118,6 +118,13 @@ const tightenBudgetShape = {
     .max(100_000)
     .optional()
     .describe('Optional total-budget cap in INR (including delivery fee). Tightens checks only.'),
+  max_eta_minutes: z
+    .number()
+    .int()
+    .positive()
+    .max(240)
+    .optional()
+    .describe('Optional delivery-time cap in minutes. Tightens checks only.'),
 };
 const tightenRestrictionsShape = {
   extra_allergens: z
@@ -379,6 +386,7 @@ export function registerTwiggyTools(server: McpServer): void {
             swap_dish_id: args.swap_dish_id,
             replace_cart: args.replace_cart,
             max_total_budget: args.max_total_budget,
+            max_eta_minutes: args.max_eta_minutes,
           },
           profile,
         );
@@ -464,6 +472,7 @@ export function registerTwiggyTools(server: McpServer): void {
           {
             acknowledge_high_value: args.acknowledge_high_value,
             max_total_budget: args.max_total_budget,
+            max_eta_minutes: args.max_eta_minutes,
           },
           profile,
         );

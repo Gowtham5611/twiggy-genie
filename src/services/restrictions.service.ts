@@ -8,12 +8,13 @@ import {
   type UserRow,
 } from '@/db/schema';
 import { AppError } from '@/lib/errors';
-import { normalizeAllergen, tightenDiet, type SafetyProfile } from '@/services/safety';
+import { expandAllergen, tightenDiet, type SafetyProfile } from '@/services/safety';
 
 export interface EffectiveRestrictions {
   extraAllergens: string[];
   overrideDiet: Diet | null;
   maxBudget: number | null;
+  maxEtaMinutes: number | null;
   approvedConfirmationId: string | null;
   pendingConfirmationId: string | null;
   pendingCartHash: string | null;
@@ -25,6 +26,7 @@ const EMPTY_RESTRICTIONS: EffectiveRestrictions = {
   extraAllergens: [],
   overrideDiet: null,
   maxBudget: null,
+  maxEtaMinutes: null,
   approvedConfirmationId: null,
   pendingConfirmationId: null,
   pendingCartHash: null,
@@ -48,6 +50,7 @@ export async function getConversationRestrictions(
     extraAllergens: row.extraAllergens ?? [],
     overrideDiet: row.overrideDiet ?? null,
     maxBudget: row.maxBudget ?? null,
+    maxEtaMinutes: row.maxEtaMinutes ?? null,
     approvedConfirmationId: row.approvedConfirmationId ?? null,
     pendingConfirmationId: row.pendingConfirmationId ?? null,
     pendingCartHash: row.pendingCartHash ?? null,
@@ -67,13 +70,16 @@ export async function mergeStickyRestrictions(
     extraAllergens?: string[];
     overrideDiet?: Diet | null;
     maxBudget?: number | null;
+    maxEtaMinutes?: number | null;
   },
 ): Promise<EffectiveRestrictions> {
   const current = await getConversationRestrictions(conversationId);
-  const allergenSet = new Set([
-    ...current.extraAllergens.map(normalizeAllergen),
-    ...(incoming.extraAllergens ?? []).map(normalizeAllergen),
-  ].filter(Boolean));
+  const allergenSet = new Set<string>();
+  for (const raw of [...current.extraAllergens, ...(incoming.extraAllergens ?? [])]) {
+    for (const expanded of expandAllergen(raw)) {
+      if (expanded) allergenSet.add(expanded);
+    }
+  }
 
   const nextDiet = incoming.overrideDiet
     ? tightenDiet(current.overrideDiet ?? userDiet, incoming.overrideDiet)
@@ -86,6 +92,13 @@ export async function mergeStickyRestrictions(
         : Math.min(current.maxBudget, incoming.maxBudget)
       : current.maxBudget;
 
+  const nextEta =
+    incoming.maxEtaMinutes !== null && incoming.maxEtaMinutes !== undefined
+      ? current.maxEtaMinutes === null
+        ? incoming.maxEtaMinutes
+        : Math.min(current.maxEtaMinutes, incoming.maxEtaMinutes)
+      : current.maxEtaMinutes;
+
   const db = getDb();
   await db
     .insert(conversationRestrictions)
@@ -94,6 +107,7 @@ export async function mergeStickyRestrictions(
       extraAllergens: [...allergenSet],
       overrideDiet: nextDiet,
       maxBudget: nextBudget,
+      maxEtaMinutes: nextEta,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -102,6 +116,7 @@ export async function mergeStickyRestrictions(
         extraAllergens: [...allergenSet],
         overrideDiet: nextDiet,
         maxBudget: nextBudget,
+        maxEtaMinutes: nextEta,
         updatedAt: new Date(),
       },
     });

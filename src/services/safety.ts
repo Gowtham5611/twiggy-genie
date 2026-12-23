@@ -180,6 +180,20 @@ export function normalizeAllergen(raw: string): string {
 }
 
 /**
+ * Expands ambiguous allergen terms into every canonical allergen they cover.
+ * Specifically, "nut" / "nuts" blocks BOTH peanut (legume) AND tree_nut for safety.
+ * Unknown allergen values pass through normalized without crashing or rejecting requests.
+ */
+export function expandAllergen(raw: string): string[] {
+  const cleaned = raw.trim().toLowerCase().replace(/[\s-]+/g, ' ');
+  if (!cleaned) return [];
+  if (cleaned === 'nut' || cleaned === 'nuts') {
+    return ['peanut', 'tree_nut'];
+  }
+  return [normalizeAllergen(cleaned)];
+}
+
+/**
  * Infers likely allergens from a dish's name as defense-in-depth against
  * missing tags (e.g., Bhel Puri missing "gluten", or Kaju dishes missing "tree_nut").
  */
@@ -207,7 +221,12 @@ export function tightenDiet(profileDiet: Diet, overrideDiet?: Diet | null): Diet
 
 export function getEffectiveAllergens(profile: SafetyProfile): string[] {
   const all = [...profile.allergens, ...(profile.extraAllergens ?? [])];
-  const unique = new Set(all.map(normalizeAllergen).filter(Boolean));
+  const unique = new Set<string>();
+  for (const raw of all) {
+    for (const expanded of expandAllergen(raw)) {
+      if (expanded) unique.add(expanded);
+    }
+  }
   return [...unique];
 }
 

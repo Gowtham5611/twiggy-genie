@@ -1,0 +1,1 @@
+ALTER TABLE "conversation_restrictions" ADD COLUMN "max_eta_minutes" integer;

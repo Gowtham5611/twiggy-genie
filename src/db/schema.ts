@@ -218,6 +218,7 @@ export const conversationRestrictions = pgTable('conversation_restrictions', {
   extraAllergens: text('extra_allergens').array().notNull().default([]),
   overrideDiet: dietEnum('override_diet'),
   maxBudget: integer('max_budget'),
+  maxEtaMinutes: integer('max_eta_minutes'),
   approvedConfirmationId: text('approved_confirmation_id'),
   pendingConfirmationId: text('pending_confirmation_id'),
   pendingCartHash: text('pending_cart_hash'),

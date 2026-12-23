@@ -252,6 +252,8 @@ export interface AddToCartInput {
   replace_cart?: boolean;
   /** Optional explicit total-budget cap (incl. delivery fee) stated in chat. */
   max_total_budget?: number;
+  /** Optional explicit delivery-time cap (ETA minutes) stated in chat. */
+  max_eta_minutes?: number;
 }
 
 export async function addToCart(
@@ -315,6 +317,30 @@ export async function addToCart(
       422,
       safeAlternatives,
     );
+  }
+
+  // Enforce explicit delivery-time (ETA) cap when stated in chat.
+  if (input.max_eta_minutes !== undefined && input.max_eta_minutes > 0) {
+    const origin =
+      restaurant.city === user.city
+        ? { lat: user.lat, lng: user.lng }
+        : DEFAULT_CITY_COORDS[resolveCity(restaurant.city) ?? 'Bengaluru'];
+    const projectedEta = calculateEtaMinutes(
+      dish.prepMinutes,
+      restaurant.lat,
+      restaurant.lng,
+      origin.lat,
+      origin.lng,
+    );
+    if (projectedEta.eta_minutes > input.max_eta_minutes) {
+      const alts = await findSafeAlternatives(dish, restaurant, profile, 3);
+      throw new AppError(
+        'ETA_EXCEEDED',
+        `${dish.name} from ${restaurant.name} takes ~${projectedEta.eta_minutes} minutes, exceeding your ${input.max_eta_minutes}-minute limit.`,
+        422,
+        alts,
+      );
+    }
   }
 
   // Enforce explicit total-budget cap (including delivery fee) when stated in chat.
