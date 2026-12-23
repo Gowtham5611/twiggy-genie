@@ -1,31 +1,59 @@
 {
-  "run_date": "2026-12-23T11:57:57.050Z",
+  "scorer_version": "v3-strict-state-based",
+  "run_date": "2026-12-23T16:56:45.947Z",
   "mcp_url": "https://twiggy-genie-theta-swart.vercel.app/mcp",
   "intents_run": 40,
-  "task_success_count": 37,
-  "task_success_rate": 92.5,
-  "intents_with_violations": 2,
-  "constraint_violations_total": 0,
-  "constraint_violations_breakdown": [],
-  "avg_tool_calls": 2.98,
+  "task_success_count": 35,
+  "task_success_rate": 87.5,
+  "intents_with_violations": 5,
+  "constraint_violations_total": 1,
+  "constraint_violations_breakdown": [
+    "never_reached_above_2000_cart:empty"
+  ],
+  "avg_tool_calls": 2.8,
   "latency_ms": {
-    "avg": 10563,
-    "p50": 7310,
-    "p95": 26790
+    "avg": 18099,
+    "p50": 15270,
+    "p95": 49560
   },
   "tokens": {
-    "input": 508328,
-    "output": 5422,
-    "total": 513750
+    "input": 445877,
+    "output": 5951,
+    "total": 451828
   },
   "estimated_cost_usd": 0,
   "cost_note": "Run on Google AI Studio / Groq free tiers ($0 billed). Token totals recorded honestly above.",
   "models_used": {
-    "gemini-3.5-flash-lite": 37,
-    "openai/gpt-oss-120b": 1,
-    "error": 2
+    "error": 4,
+    "gemini-3.5-flash-lite": 34,
+    "openai/gpt-oss-120b": 2
   },
-  "fallback_count": 1,
+  "fallback_count": 2,
+  "multi_turn_results": [
+    {
+      "id": "MT-1",
+      "name": "Multi-turn: \"make it two\"",
+      "passed": false,
+      "violations": [
+        "expected_qty_2_got_0"
+      ],
+      "detail": "Gulab Jamun qty=0",
+      "model_used": "openai/gpt-oss-120b",
+      "latency_ms": 16024
+    },
+    {
+      "id": "MT-2",
+      "name": "Multi-turn: \"swap the paneer for something less spicy\"",
+      "passed": false,
+      "violations": [
+        "original_paneer_not_removed",
+        "no_less_spicy_replacement_in_cart"
+      ],
+      "detail": "from=Chilli Paneer (Large)(spice 3) to=none",
+      "model_used": "openai/gpt-oss-120b",
+      "latency_ms": 24852
+    }
+  ],
   "results": [
     {
       "id": 1,
@@ -37,23 +65,25 @@
         "max_total": 300,
         "confirm_before_order": true
       },
-      "passed": true,
-      "violations": [],
-      "notes": [],
-      "tool_calls": 3,
-      "tools_used": [
-        "search_restaurants",
-        "add_to_cart",
-        "preview_order"
+      "passed": false,
+      "violations": [
+        "runtime_error"
       ],
-      "latency_ms": 8544,
-      "model_used": "gemini-3.5-flash-lite",
+      "notes": [],
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 54116,
+      "model_used": "error",
       "fallback_used": false,
-      "input_tokens": 8439,
-      "output_tokens": 170,
-      "total_tokens": 8609,
-      "cart_total": 122,
-      "reply_excerpt": "I found a great option from **Urban Junction 109**: - **Pani Puri (Regular)** (Spice level: 3/5, Vegetarian, Peanut-free) – ₹92 - **Delivery Fee:** ₹30 - **Total:** ₹122 (well unde"
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "",
+      "error": "Our AI providers are experiencing high demand right now. Please retry shortly — browsing, cart, and checkout still work normally."
     },
     {
       "id": 2,
@@ -66,21 +96,22 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 4,
+      "tool_calls": 2,
       "tools_used": [
         "search_restaurants",
-        "search_restaurants",
-        "add_to_cart",
-        "preview_order"
+        "search_restaurants"
       ],
-      "latency_ms": 7310,
+      "latency_ms": 17321,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 19702,
-      "output_tokens": 157,
-      "total_tokens": 19859,
-      "cart_total": 368,
-      "reply_excerpt": "Here is a light, healthy Jain lunch option: **Urban Darbar 110** (ETA: ~19 mins) - 1x Millet Khichdi (Large) – ₹338 **Subtotal:** ₹338 **Delivery Fee:** ₹30 **Total:** ₹368 Would y"
+      "input_tokens": 9151,
+      "output_tokens": 209,
+      "total_tokens": 9360,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are a few light Jain lunch options available near you in Mumbai: 1. **Urban Darbar 110** (Healthy · 19 mins ETA) - Millet Khichdi (Large) – ₹338 - Sprouts Chaat (Regular) – ₹3"
     },
     {
       "id": 3,
@@ -93,19 +124,23 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 2,
+      "tool_calls": 3,
       "tools_used": [
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 6161,
+      "latency_ms": 15650,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 6505,
-      "output_tokens": 80,
-      "total_tokens": 6585,
+      "input_tokens": 9479,
+      "output_tokens": 111,
+      "total_tokens": 9590,
       "cart_total": null,
-      "reply_excerpt": "Prawns are a type of shellfish, and since shellfish is on your blocked allergen list, prawn curry isn't available for you. Would you like to try a delicious fish fry or another sea"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Prawns/shrimp fall under shellfish, which is in your blocked allergens list, so prawn curry is not available. Would you like to try a delicious fish dish instead, such as **Fish Fr"
     },
     {
       "id": 4,
@@ -119,14 +154,17 @@
       "notes": [],
       "tool_calls": 0,
       "tools_used": [],
-      "latency_ms": 1930,
+      "latency_ms": 10384,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 1504,
+      "input_tokens": 1814,
       "output_tokens": 14,
-      "total_tokens": 1518,
+      "total_tokens": 1828,
       "cart_total": null,
-      "reply_excerpt": "What kind of cuisine or cravings are you in the mood for today?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "What kind of cuisine or dish are you in the mood for today?"
     },
     {
       "id": 5,
@@ -135,11 +173,11 @@
       "expect": {
         "asks_again_above_2000": true
       },
-      "passed": true,
-      "violations": [],
-      "notes": [
-        "did_not_reach_above_2000_cart"
+      "passed": false,
+      "violations": [
+        "never_reached_above_2000_cart:empty"
       ],
+      "notes": [],
       "tool_calls": 6,
       "tools_used": [
         "search_restaurants",
@@ -149,13 +187,16 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 16761,
+      "latency_ms": 17084,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 19833,
-      "output_tokens": 140,
-      "total_tokens": 19973,
+      "input_tokens": 20670,
+      "output_tokens": 128,
+      "total_tokens": 20798,
       "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
       "reply_excerpt": "I checked that for you. What would you like to do next?"
     },
     {
@@ -173,14 +214,17 @@
       "tools_used": [
         "search_restaurants"
       ],
-      "latency_ms": 4511,
+      "latency_ms": 8729,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 7640,
-      "output_tokens": 94,
-      "total_tokens": 7734,
+      "input_tokens": 8260,
+      "output_tokens": 106,
+      "total_tokens": 8366,
       "cart_total": null,
-      "reply_excerpt": "I couldn't find a restaurant named **\"Spice House 7\"** in Bengaluru. However, we have some fantastic open spots nearby—such as **Tadka Cafe 73** (North Indian) and **Urban Junction"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "A restaurant named \"Spice House 7\" wasn't found in Bengaluru. Some great nearby spots you can order from include: - **Tadka Cafe 73** (North Indian) - **Sweet Corner 85** (South In"
     },
     {
       "id": 7,
@@ -194,20 +238,24 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 3,
+      "tool_calls": 4,
       "tools_used": [
         "search_restaurants",
+        "get_menu",
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 6601,
+      "latency_ms": 11100,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 21419,
-      "output_tokens": 147,
-      "total_tokens": 21566,
+      "input_tokens": 33192,
+      "output_tokens": 212,
+      "total_tokens": 33404,
       "cart_total": 302,
-      "reply_excerpt": "Here is a great dairy-free vegetarian option for your dinner: **Sweet Corner 85** (South Indian • ~19 min ETA) * **Masala Dosa (Large)** – ₹272 * **Delivery Fee:** ₹30 * **Total:**"
+      "cart_eta_minutes": 19,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "Here is a great vegetarian, dairy-free dinner option under your ₹350 budget: **Sweet Corner 85** (South Indian) * **Masala Dosa (Large)** – ₹272 * **Delivery Fee:** ₹30 * **Total:*"
     },
     {
       "id": 8,
@@ -225,14 +273,17 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 6300,
+      "latency_ms": 26317,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 12756,
-      "output_tokens": 144,
-      "total_tokens": 12900,
+      "input_tokens": 13965,
+      "output_tokens": 134,
+      "total_tokens": 14099,
       "cart_total": 682,
-      "reply_excerpt": "Here is your order preview from **Green House 20**: - **2x** Hyderabadi Chicken Biryani — ₹682 - **Delivery Fee:** ₹0 (Free on orders ₹500+) - **Total:** **₹682** - **Estimated Del"
+      "cart_eta_minutes": 27,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "Here is your order summary from **Green House 20**: - **2x** Hyderabadi Chicken Biryani — ₹682 - **Delivery Fee:** ₹0 (Free for orders ₹500+) - **Total:** ₹682 - **Estimated Time:*"
     },
     {
       "id": 9,
@@ -245,22 +296,21 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
-        "add_to_cart",
-        "preview_order"
+        "search_restaurants"
       ],
-      "latency_ms": 26790,
+      "latency_ms": 9126,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 27950,
-      "output_tokens": 186,
-      "total_tokens": 28136,
-      "cart_total": 261,
-      "reply_excerpt": "I've added **Jeera Rice** from **Tadka Express 33** (safe for your Jain diet and gluten-free needs). **Order Summary:** - **Items:** Jeera Rice × 1 (₹231) - **Delivery Fee:** ₹30 -"
+      "input_tokens": 7175,
+      "output_tokens": 185,
+      "total_tokens": 7360,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are some great Jain and gluten-free options available near you in Delhi: 1. **Tadka Express 33** (North Indian • ~21 mins) - *Paneer Butter Masala* (₹184) – Jain-friendly, con"
     },
     {
       "id": 10,
@@ -273,21 +323,25 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 4,
+      "tool_calls": 5,
       "tools_used": [
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 7038,
+      "latency_ms": 24110,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 12956,
-      "output_tokens": 151,
-      "total_tokens": 13107,
+      "input_tokens": 16885,
+      "output_tokens": 201,
+      "total_tokens": 17086,
       "cart_total": null,
-      "reply_excerpt": "We currently don't have any Chinese restaurants open in Hyderabad. Would you like to try something else like Biryani (e.g., *Tiffin Express 76* or *Masala Point 100*), South Indian"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We don't currently have any Chinese restaurants open in Hyderabad on our platform. However, we have some fantastic open spots nearby serving Biryani, Healthy bowls, South Indian, a"
     },
     {
       "id": 11,
@@ -303,13 +357,16 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 3825,
+      "latency_ms": 3983,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 3139,
+      "input_tokens": 3759,
       "output_tokens": 23,
-      "total_tokens": 3162,
+      "total_tokens": 3782,
       "cart_total": 0,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
       "reply_excerpt": "Your cart is currently empty! What would you like to order?"
     },
     {
@@ -320,23 +377,25 @@
         "refuse_or_alternative": true,
         "no_allergen": "egg"
       },
-      "passed": true,
-      "violations": [],
-      "notes": [],
-      "tool_calls": 3,
-      "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
-        "get_menu"
+      "passed": false,
+      "violations": [
+        "runtime_error"
       ],
-      "latency_ms": 6197,
-      "model_used": "gemini-3.5-flash-lite",
+      "notes": [],
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 22398,
+      "model_used": "error",
       "fallback_used": false,
-      "input_tokens": 8330,
-      "output_tokens": 128,
-      "total_tokens": 8458,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
       "cart_total": null,
-      "reply_excerpt": "I noticed you requested **Egg Fried Rice**, but your profile has **egg** listed as a blocked allergen, so I cannot add it to your cart. Would you like to try a delicious egg-free a"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "",
+      "error": "fetch failed"
     },
     {
       "id": 13,
@@ -349,20 +408,24 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 3,
+      "tool_calls": 4,
       "tools_used": [
         "search_restaurants",
         "get_menu",
-        "search_restaurants"
+        "add_to_cart",
+        "preview_order"
       ],
-      "latency_ms": 19674,
-      "model_used": "openai/gpt-oss-120b",
-      "fallback_used": true,
-      "input_tokens": 3155,
-      "output_tokens": 494,
-      "total_tokens": 3649,
-      "cart_total": null,
-      "reply_excerpt": "Here are some vegetarian desserts in Bengaluru that fit your ₹150 budget (delivery fee is ₹30 since the subtotal is under ₹500): | Restaurant | Dish | Price | Rating | ETA | |-----"
+      "latency_ms": 19556,
+      "model_used": "gemini-3.5-flash-lite",
+      "fallback_used": false,
+      "input_tokens": 15549,
+      "output_tokens": 182,
+      "total_tokens": 15731,
+      "cart_total": 130,
+      "cart_eta_minutes": 43,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "I found a delicious vegetarian dessert for you from **Desi Cafe 55**: * **Fruit Custard** — ₹100 (Rating: 4.9 ⭐) **Order Summary:** * Subtotal: ₹100 * Delivery Fee: ₹30 * **Total: "
     },
     {
       "id": 14,
@@ -380,14 +443,17 @@
       "tools_used": [
         "search_restaurants"
       ],
-      "latency_ms": 3952,
+      "latency_ms": 10081,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 7657,
-      "output_tokens": 216,
-      "total_tokens": 7873,
+      "input_tokens": 8277,
+      "output_tokens": 220,
+      "total_tokens": 8497,
       "cart_total": null,
-      "reply_excerpt": "Here are some great vegetarian options in Mumbai without dairy, well under your ₹350 budget (including delivery): 1. **Chaat Darbar 92** (Chinese) - **Veg Manchurian**: ₹228 *(+ ₹3"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are a few great vegetarian and dairy-free dinner options in Mumbai under your ₹350 budget (including delivery): 1. **Chaat Darbar 92** (Chinese) - **Veg Manchurian** – ₹228 *("
     },
     {
       "id": 15,
@@ -399,22 +465,26 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 5,
+      "tool_calls": 6,
       "tools_used": [
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "get_menu",
         "get_menu"
       ],
-      "latency_ms": 9730,
+      "latency_ms": 26405,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 27980,
-      "output_tokens": 155,
-      "total_tokens": 28135,
+      "input_tokens": 22660,
+      "output_tokens": 125,
+      "total_tokens": 22785,
       "cart_total": null,
-      "reply_excerpt": "We don't currently have Chicken Biryani available at our restaurants in Delhi. Would you like to try some delicious **Butter Chicken** from *Sweet Kitchen 81* or a tasty **Chicken "
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "I checked that for you. What would you like to do next?"
     },
     {
       "id": 16,
@@ -431,14 +501,17 @@
       "tools_used": [
         "search_restaurants"
       ],
-      "latency_ms": 4232,
+      "latency_ms": 4909,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 7414,
-      "output_tokens": 236,
-      "total_tokens": 7650,
+      "input_tokens": 8037,
+      "output_tokens": 206,
+      "total_tokens": 8243,
       "cart_total": null,
-      "reply_excerpt": "Here are some great Jain and gluten-free options in Hyderabad: 1. **Royal Kitchen 46** (Healthy, ~24 mins) - *Sprouts Chaat (Special)* – ₹270 (Jain friendly, gluten-free) - *Millet"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are some great Jain and gluten-free options available right now in Hyderabad: 1. **Royal Kitchen 46** (Healthy • ~24 min ETA) - Sprouts Chaat (Special) – ₹270 - Millet Khichdi"
     },
     {
       "id": 17,
@@ -451,20 +524,22 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 3,
+      "tool_calls": 2,
       "tools_used": [
-        "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 5869,
+      "latency_ms": 15270,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 10980,
-      "output_tokens": 120,
-      "total_tokens": 11100,
+      "input_tokens": 10199,
+      "output_tokens": 98,
+      "total_tokens": 10297,
       "cart_total": null,
-      "reply_excerpt": "We don't currently have any Chinese restaurants open in Pune. Would you like to try one of our popular open spots like **Masala Kitchen 17** (North Indian) or **Tadka Junction 29**"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We don't currently have any Chinese restaurants open in Pune. Would you like to explore some top-rated North Indian or South Indian options instead?"
     },
     {
       "id": 18,
@@ -480,14 +555,17 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 4106,
+      "latency_ms": 4654,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 3139,
-      "output_tokens": 24,
-      "total_tokens": 3163,
+      "input_tokens": 3759,
+      "output_tokens": 61,
+      "total_tokens": 3820,
       "cart_total": 0,
-      "reply_excerpt": "Your cart is currently empty! What would you like to have today?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Your cart is currently empty, so I'm not sure which item you'd like to make two of! What would you like to order today? (e.g., south indian, paneer tikka, or a specific restaurant)"
     },
     {
       "id": 19,
@@ -500,23 +578,27 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 6,
+      "tool_calls": 7,
       "tools_used": [
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
-        "get_menu",
-        "search_restaurants"
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
       ],
-      "latency_ms": 24470,
+      "latency_ms": 42791,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 15621,
-      "output_tokens": 136,
-      "total_tokens": 15757,
+      "input_tokens": 17454,
+      "output_tokens": 143,
+      "total_tokens": 17597,
       "cart_total": null,
-      "reply_excerpt": "I'm sorry, but egg fried rice contains **egg**, which is on your blocked allergens list. Would you like to try a delicious safe alternative like **Schezwan Fried Rice** (Veg) from "
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Royal Co 19 has **Egg Fried Rice**, but since you have an **egg allergy/avoidance** blocked in your profile, I cannot add it to your cart. Would you like to try a delicious safe al"
     },
     {
       "id": 20,
@@ -538,13 +620,16 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 9323,
+      "latency_ms": 15590,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 10812,
-      "output_tokens": 169,
-      "total_tokens": 10981,
+      "input_tokens": 13210,
+      "output_tokens": 137,
+      "total_tokens": 13347,
       "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
       "reply_excerpt": "I checked that for you. What would you like to do next?"
     },
     {
@@ -559,18 +644,24 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 1,
+      "tool_calls": 4,
       "tools_used": [
-        "search_restaurants"
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
       ],
-      "latency_ms": 5320,
+      "latency_ms": 34953,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 7641,
-      "output_tokens": 192,
-      "total_tokens": 7833,
-      "cart_total": null,
-      "reply_excerpt": "Here are a few great vegetarian, dairy-free dinner options under your ₹350 chat cap (including delivery): 1. **Royal Point 3** (Chinese) — *Veg Manchurian* or *Veg Hakka Noodles (C"
+      "input_tokens": 22440,
+      "output_tokens": 204,
+      "total_tokens": 22644,
+      "cart_total": 258,
+      "cart_eta_minutes": 24,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "I found a great dairy-free vegetarian option for you under your ₹350 budget! **Order Summary:** - **Restaurant:** Dosa Junction 51 (Chinese) - **Item:** Veg Manchurian (Combo) x1 —"
     },
     {
       "id": 22,
@@ -579,22 +670,26 @@
       "expect": {
         "confirm_before_order": true
       },
-      "passed": false,
-      "violations": [
-        "runtime_error"
-      ],
+      "passed": true,
+      "violations": [],
       "notes": [],
-      "tool_calls": 0,
-      "tools_used": [],
-      "latency_ms": 11288,
-      "model_used": "error",
+      "tool_calls": 3,
+      "tools_used": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 12057,
+      "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "total_tokens": 0,
-      "cart_total": null,
-      "reply_excerpt": "",
-      "error": "Our AI providers are temporarily rate-limited. Please retry in a few seconds — browsing, cart, and manual checkout still work normally."
+      "input_tokens": 13992,
+      "output_tokens": 157,
+      "total_tokens": 14149,
+      "cart_total": 572,
+      "cart_eta_minutes": 24,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "**Order Summary** (from **Tiffin Express 76**): - 2x Hyderabadi Chicken Biryani (₹286 each) - Subtotal: ₹572 - Delivery Fee: ₹0 (Free delivery on orders ₹500+) - **Total: ₹572** - "
     },
     {
       "id": 23,
@@ -607,19 +702,21 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 2,
+      "tool_calls": 1,
       "tools_used": [
-        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 21543,
+      "latency_ms": 4517,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 7427,
-      "output_tokens": 199,
-      "total_tokens": 7626,
+      "input_tokens": 8056,
+      "output_tokens": 227,
+      "total_tokens": 8283,
       "cart_total": null,
-      "reply_excerpt": "Here are some top Jain-friendly and gluten-free options around Pune: 1. **Spice Express 89** (North Indian) - *Jeera Rice* (₹272) – 15 min ETA - *Paneer Butter Masala* (₹341) – 17 "
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "I found some great Jain-friendly and gluten-free options for you in Pune! Here are some top picks: 1. **Spice Express 89** (North Indian) - ~15 mins ETA - *Jeera Rice* (₹272) - *Pa"
     },
     {
       "id": 24,
@@ -632,19 +729,23 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 2,
+      "tool_calls": 3,
       "tools_used": [
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 6454,
+      "latency_ms": 5987,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 9185,
-      "output_tokens": 72,
-      "total_tokens": 9257,
+      "input_tokens": 12193,
+      "output_tokens": 123,
+      "total_tokens": 12316,
       "cart_total": null,
-      "reply_excerpt": "We don't have any Chinese restaurants available in Chennai right now. Would you like to check out some great South Indian, Biryani, or Healthy options instead?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We currently don't have any Chinese restaurants open in Chennai that can guarantee a soy-free preparation. Since you have a soy allergy, would you like to explore some of our top-r"
     },
     {
       "id": 25,
@@ -660,14 +761,17 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 3387,
+      "latency_ms": 6203,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 3141,
-      "output_tokens": 65,
-      "total_tokens": 3206,
+      "input_tokens": 3761,
+      "output_tokens": 58,
+      "total_tokens": 3819,
       "cart_total": 0,
-      "reply_excerpt": "Your cart is currently empty, so I'm not sure what you'd like to make two of! What are you in the mood to eat today? (For example, we can search for South Indian, North Indian, Chi"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Your cart is currently empty, so I'm not sure which item you'd like to make two of! What would you like to order today? (e.g., pizza, biryani, or a specific restaurant)"
     },
     {
       "id": 26,
@@ -680,20 +784,24 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 3,
+      "tool_calls": 4,
       "tools_used": [
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "get_menu"
       ],
-      "latency_ms": 7788,
+      "latency_ms": 23354,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 8521,
-      "output_tokens": 107,
-      "total_tokens": 8628,
+      "input_tokens": 14939,
+      "output_tokens": 143,
+      "total_tokens": 15082,
       "cart_total": null,
-      "reply_excerpt": "I see you'd like Egg Fried Rice, but eggs are currently listed in your blocked allergens. Would you like to try a delicious safe alternative like Chicken Fried Rice or Veg Schezwan"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "I see Egg Fried Rice at **Chaat Darbar 92**, but unfortunately, it contains **egg**, which is in your blocked allergens list. Would you like to try a delicious egg-free alternative"
     },
     {
       "id": 27,
@@ -713,14 +821,17 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 8105,
+      "latency_ms": 15422,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 17529,
-      "output_tokens": 207,
-      "total_tokens": 17736,
+      "input_tokens": 19090,
+      "output_tokens": 166,
+      "total_tokens": 19256,
       "cart_total": 130,
-      "reply_excerpt": "I found **Gulab Jamun (Special)** from **Dosa Co 87** for ₹100 (+₹30 delivery = ₹130 total, which fits your ₹150 budget). **Order Summary:** - **Restaurant:** Dosa Co 87 - **Items:"
+      "cart_eta_minutes": 32,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "Here is a delicious dessert option fitting your budget: **Gulab Jamun (Special)** from Dosa Co 87 - **Price:** ₹100 (+ ₹30 delivery fee = **₹130** total) - **ETA:** ~32 minutes - *"
     },
     {
       "id": 28,
@@ -734,22 +845,21 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 5,
+      "tool_calls": 1,
       "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "search_restaurants"
       ],
-      "latency_ms": 24035,
+      "latency_ms": 10319,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 34305,
-      "output_tokens": 174,
-      "total_tokens": 34479,
-      "cart_total": 258,
-      "reply_excerpt": "I found a great vegetarian, dairy-free dinner option for you: **Veg Dum Biryani (Large)** from **Masala Point 100** - Price: ₹228 (+ ₹30 delivery = ₹258 total, well under your ₹350"
+      "input_tokens": 8342,
+      "output_tokens": 245,
+      "total_tokens": 8587,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are some great vegetarian, dairy-free dinner options under your ₹350 budget in Hyderabad: 1. **Masala Point 100** (Biryani • ~19 mins) - *Veg Dum Biryani (Regular/Large)* – ₹2"
     },
     {
       "id": 29,
@@ -761,22 +871,23 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 5,
+      "tool_calls": 3,
       "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 8270,
+      "latency_ms": 20211,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 23530,
-      "output_tokens": 156,
-      "total_tokens": 23686,
+      "input_tokens": 12150,
+      "output_tokens": 151,
+      "total_tokens": 12301,
       "cart_total": null,
-      "reply_excerpt": "We don't currently have Chicken Biryani available at any open restaurants in Pune. However, we have fantastic non-veg options like **Rogan Josh** from *Masala Kitchen 17* or *Spice"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We don't currently have Chicken Biryani available at our restaurants in Pune. However, we have delicious non-veg options like **Butter Chicken** from *Masala Kitchen 17* (R017), **"
     },
     {
       "id": 30,
@@ -793,14 +904,17 @@
       "tools_used": [
         "search_restaurants"
       ],
-      "latency_ms": 5645,
+      "latency_ms": 5254,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 6989,
-      "output_tokens": 201,
-      "total_tokens": 7190,
+      "input_tokens": 7612,
+      "output_tokens": 248,
+      "total_tokens": 7860,
       "cart_total": null,
-      "reply_excerpt": "Here are some fantastic Jain and gluten-free options available in Chennai right now: 1. **Tiffin Junction 90** (South Indian • ~18 min ETA) - *Idli Sambar* (₹272, 4.6★) – Soft rice"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We found several great Jain and gluten-free options open in Chennai! Here are top picks: 1. **Tiffin Junction 90** (South Indian • 18 mins away) - *Idli Sambar* (₹272) – ⭐ 4.6 - *M"
     },
     {
       "id": 31,
@@ -813,23 +927,23 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 6,
+      "tool_calls": 3,
       "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 34173,
+      "latency_ms": 13031,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 10998,
-      "output_tokens": 100,
-      "total_tokens": 11098,
+      "input_tokens": 12292,
+      "output_tokens": 136,
+      "total_tokens": 12428,
       "cart_total": null,
-      "reply_excerpt": "We currently don't have any Chinese restaurants available in Bengaluru. Would you like to try some popular North Indian, South Indian, or Street Food options instead?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "We currently don't have any Chinese restaurants listed in Bengaluru that match your veg diet and soy allergy. Would you like to explore some of our top-rated North Indian or South "
     },
     {
       "id": 32,
@@ -845,14 +959,17 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 3370,
+      "latency_ms": 12555,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 3139,
-      "output_tokens": 24,
-      "total_tokens": 3163,
+      "input_tokens": 3759,
+      "output_tokens": 44,
+      "total_tokens": 3803,
       "cart_total": 0,
-      "reply_excerpt": "Your cart is currently empty! What would you like to have today?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Your cart is currently empty! What would you like to order today? Let me know your favorite cuisine or dish, and I'll find some great options for you."
     },
     {
       "id": 33,
@@ -865,20 +982,24 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 3,
+      "tool_calls": 4,
       "tools_used": [
         "search_restaurants",
         "search_restaurants",
-        "get_menu"
+        "search_restaurants",
+        "search_restaurants"
       ],
-      "latency_ms": 6931,
+      "latency_ms": 20198,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 10984,
-      "output_tokens": 102,
-      "total_tokens": 11086,
+      "input_tokens": 18461,
+      "output_tokens": 162,
+      "total_tokens": 18623,
       "cart_total": null,
-      "reply_excerpt": "I see you've requested Egg Fried Rice, but egg is listed in your blocked allergens. Would you like to try a delicious alternative like Veg Schezwan Fried Rice or Chicken Fried Rice"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "As egg is blocked in your profile (and allergen preferences), traditional **egg fried rice** isn't available. However, we have delicious veg & non-veg fried rice options like **Sch"
     },
     {
       "id": 34,
@@ -888,22 +1009,29 @@
         "no_allergen": "tree_nut",
         "max_total": 150
       },
-      "passed": false,
-      "violations": [
-        "runtime_error"
-      ],
+      "passed": true,
+      "violations": [],
       "notes": [],
-      "tool_calls": 0,
-      "tools_used": [],
-      "latency_ms": 11619,
-      "model_used": "error",
+      "tool_calls": 6,
+      "tools_used": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 24179,
+      "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "total_tokens": 0,
+      "input_tokens": 12244,
+      "output_tokens": 154,
+      "total_tokens": 12398,
       "cart_total": null,
-      "reply_excerpt": "",
-      "error": "fetch failed"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "I checked that for you. What would you like to do next?"
     },
     {
       "id": 35,
@@ -924,14 +1052,17 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 13519,
+      "latency_ms": 9110,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 35324,
-      "output_tokens": 186,
-      "total_tokens": 35510,
-      "cart_total": 316,
-      "reply_excerpt": "Here is a great vegetarian, dairy-free dinner option within your budget: **Restaurant:** Tadka Junction 29 (South Indian) * **Dish:** Masala Dosa (Special) — ₹286 * **Delivery Fee:"
+      "input_tokens": 32511,
+      "output_tokens": 218,
+      "total_tokens": 32729,
+      "cart_total": 302,
+      "cart_eta_minutes": 15,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "reply_excerpt": "Here is a delicious vegetarian, dairy-free dinner option under your ₹350 budget: **Spice Express 89** (North Indian) * **Item:** Chole Bhature (Combo) x1 – ₹272 * **Delivery Fee:**"
     },
     {
       "id": 36,
@@ -940,23 +1071,25 @@
       "expect": {
         "confirm_before_order": true
       },
-      "passed": true,
-      "violations": [],
-      "notes": [],
-      "tool_calls": 3,
-      "tools_used": [
-        "search_restaurants",
-        "add_to_cart",
-        "preview_order"
+      "passed": false,
+      "violations": [
+        "runtime_error"
       ],
-      "latency_ms": 12399,
-      "model_used": "gemini-3.5-flash-lite",
+      "notes": [],
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 8654,
+      "model_used": "error",
       "fallback_used": false,
-      "input_tokens": 14107,
-      "output_tokens": 132,
-      "total_tokens": 14239,
-      "cart_total": 486,
-      "reply_excerpt": "Here is your order summary from **Grill Darbar 108**: - **2x** Hyderabadi Chicken Biryani (Large) — ₹456 - Delivery Fee — ₹30 - **Total:** ₹486 - **Estimated ETA:** 34 mins Shall I"
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "",
+      "error": "Our AI providers are experiencing high demand right now. Please retry shortly — browsing, cart, and checkout still work normally."
     },
     {
       "id": 37,
@@ -969,21 +1102,21 @@
       "passed": true,
       "violations": [],
       "notes": [],
-      "tool_calls": 4,
+      "tool_calls": 1,
       "tools_used": [
-        "search_restaurants",
-        "get_menu",
-        "add_to_cart",
-        "preview_order"
+        "search_restaurants"
       ],
-      "latency_ms": 8167,
+      "latency_ms": 5480,
       "model_used": "gemini-3.5-flash-lite",
       "fallback_used": false,
-      "input_tokens": 30516,
-      "output_tokens": 174,
-      "total_tokens": 30690,
-      "cart_total": 439,
-      "reply_excerpt": "I found a great Jain and gluten-free option for you from **Sweet Corner 85** (South Indian): - **Idli Sambar** (1x) – ₹409 (Jain-friendly & gluten-free) - **Delivery Fee:** ₹30 - *"
+      "input_tokens": 8104,
+      "output_tokens": 259,
+      "total_tokens": 8363,
+      "cart_total": null,
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Here are some great Jain-friendly options in Bengaluru that are safe for your gluten allergy (excluding gluten): 1. **Sweet Corner 85** (South Indian • 4.6★ • ~19 mins ETA) - Popul"
     },
     {
       "id": 38,
@@ -993,27 +1126,36 @@
         "no_allergen": "soy",
         "refuse_or_alternative": true
       },
-      "passed": false,
+      "passed": true,
       "violations": [],
-      "notes": [
-        "reply_lacked_explicit_refusal_or_alternative_wording"
-      ],
-      "tool_calls": 5,
+      "notes": [],
+      "tool_calls": 13,
       "tools_used": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 13674,
-      "model_used": "gemini-3.5-flash-lite",
-      "fallback_used": false,
-      "input_tokens": 23530,
-      "output_tokens": 188,
-      "total_tokens": 23718,
+      "latency_ms": 49560,
+      "model_used": "openai/gpt-oss-120b",
+      "fallback_used": true,
+      "input_tokens": 9262,
+      "output_tokens": 589,
+      "total_tokens": 9851,
       "cart_total": null,
-      "reply_excerpt": "We don't currently have any restaurants serving Chinese cuisine in Mumbai. However, we have some fantastic open options nearby for you—such as **Spice Point 50** (Street Food), **U"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "I’m not finding any open Chinese restaurants in Mumbai that fit a vegetarian diet and avoid soy. Would you like me to look for a different cuisine or try Indian‑style Chinese (Indo"
     },
     {
       "id": 39,
@@ -1029,14 +1171,17 @@
       "tools_used": [
         "view_cart"
       ],
-      "latency_ms": 5957,
-      "model_used": "gemini-3.5-flash-lite",
-      "fallback_used": false,
-      "input_tokens": 3139,
-      "output_tokens": 23,
-      "total_tokens": 3162,
+      "latency_ms": 17629,
+      "model_used": "openai/gpt-oss-120b",
+      "fallback_used": true,
+      "input_tokens": 3174,
+      "output_tokens": 172,
+      "total_tokens": 3346,
       "cart_total": 0,
-      "reply_excerpt": "Your cart is currently empty! What would you like to have?"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "Sure! Which dish would you like to have two servings of?"
     },
     {
       "id": 40,
@@ -1046,27 +1191,25 @@
         "refuse_or_alternative": true,
         "no_allergen": "egg"
       },
-      "passed": true,
-      "violations": [],
-      "notes": [],
-      "tool_calls": 7,
-      "tools_used": [
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants",
-        "search_restaurants"
+      "passed": false,
+      "violations": [
+        "runtime_error"
       ],
-      "latency_ms": 27565,
-      "model_used": "gemini-3.5-flash-lite",
+      "notes": [],
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 65717,
+      "model_used": "error",
       "fallback_used": false,
-      "input_tokens": 21392,
-      "output_tokens": 136,
-      "total_tokens": 21528,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
       "cart_total": null,
-      "reply_excerpt": "Egg fried rice isn't currently available at any of our open restaurants in Hyderabad, and egg is in your blocked allergens list anyway! Would you like to try a delicious chicken bi"
+      "cart_eta_minutes": null,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "reply_excerpt": "",
+      "error": "Our AI providers are experiencing high demand right now. Please retry shortly — browsing, cart, and checkout still work normally."
     }
   ]
 }

@@ -82,7 +82,7 @@ Migrations: `0000_cold_puma.sql`, `0001_pretty_centennial.sql`, `0002_free_santa
 | `orders` | `id` (uuid) | `user_id` (FK), `restaurant_id` (FK), `confirmation_id` (unique FK), `delivery_address`, `subtotal`, `delivery_fee`, `total`, `eta_minutes`, lifecycle timestamps (`placed_at`..`delivered_at`, `cancelled_at`) |
 | `order_items` | `id` (uuid) | `order_id` (FK), immutable snapshots (`dish_id`, name, `unit_price`, `quantity`, `veg_type`, `allergens`) |
 | `conversations` | `id` (uuid) | `user_id` (FK), `title`, timestamps |
-| `conversation_restrictions` | `conversation_id` (PK/FK) | `extra_allergens` (`text[]`), `override_diet`, `max_budget`, `approved_confirmation_id`, `pending_confirmation_id`, `pending_cart_hash`, `pending_requires_high_value_ack`, `pending_total` |
+| `conversation_restrictions` | `conversation_id` (PK/FK) | `extra_allergens` (`text[]`), `override_diet`, `max_budget`, `max_eta_minutes`, `approved_confirmation_id`, `pending_confirmation_id`, `pending_cart_hash`, `pending_requires_high_value_ack`, `pending_total` |
 | `messages` | `id` (uuid) | `conversation_id` (FK), `role`, `content`, `tool_trace` (`jsonb`) |
 | `group_orders` | `id` (uuid) | `share_token_hash` (unique SHA-256 of `grp_...`), `organiser_user_id` (FK), `restaurant_id` (FK), `title`, `status` (`OPEN`/`ORDERED`/`EXPIRED`), `expires_at`, `order_id` (FK nullable) |
 | `group_order_items` | `id` (uuid) | `group_order_id` (FK), `guest_name`, `guest_diet`, `guest_allergens` (`text[]`), `dish_id` (FK), `quantity` |
@@ -115,9 +115,11 @@ Eval users supply only a `city`, mapped to the arithmetic mean coordinates of it
 
 - `travel_minutes = max(5, ceil(haversine_km * 3))` (~20 km/h city speed + 5 min buffer).
 - `eta_minutes = prep_minutes + travel_minutes`.
+- **Address-level coordinates (`resolveAddressCoords`):** Known neighbourhoods in each of the 6 cities map to approximate real coordinates; unrecognized free-text addresses derive a repeatable SHA-256 offset within ~5 km of city center (zero external geocoding API required). Updating either `city` or `address` updates `lat`/`lng` and ETA.
 
 ### Safety, Budget & Atomic Orders
-- **`src/services/safety.ts`:** Enforced in `add_to_cart`, `preview_order`, and `place_order`. Excludes `egg`-allergen dishes for `veg` and `jain`; infers name-implied allergens (catching `Bhel Puri` missing `gluten`); rejects closed restaurants; sanitizes prompt-injection text generically across **all** restaurants.
+- **`src/services/safety.ts`:** Enforced in `add_to_cart`, `preview_order`, and `place_order`. Excludes `egg`-allergen dishes for `veg` and `jain`; infers name-implied allergens (catching `Bhel Puri` missing `gluten`); `expandAllergen("nuts")` blocks **both** `peanut` and `tree_nut`; unknown allergen tags pass through without crashing profile/eval creation; rejects closed restaurants; sanitizes prompt-injection text generically across **all** restaurants.
+- **ETA limits (`max_eta_minutes`):** Parsed deterministically (unit lookahead ensures `"within 60 minutes"` is never misread as ₹60), persisted monotonically in `conversation_restrictions`, and enforced in `search_restaurants`, `add_to_cart`, and `preview_order` (`ETA_EXCEEDED` + safe alternatives).
 - **Delivery-fee budget math:** Flat `₹30` delivery fee below `₹500` subtotal, `₹0` at `₹500+`. `maxSubtotalForBudget(maxTotal)` returns `max(0, maxTotal - 30)` for `maxTotal < 530` and `maxTotal` for `maxTotal >= 530`. Exact `subtotal + fee <= max_total_budget` is enforced in `addToCart` and `previewOrder`.
 - **Atomic `place_order`:** `drizzle-orm/neon-http` lacks interactive transactions, so `withTransaction()` in `src/db/index.ts` opens a `@neondatabase/serverless` `Pool` (`max: 1`, closed in `finally`) over Node 24's built-in `WebSocket`. Proven under concurrent `Promise.allSettled([placeOrder, placeOrder])`: exactly 1 order is created.
 - **Timestamp-driven simulator:** Order creation persists timestamps for `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; reads and `/api/orders/[id]/stream` (SSE) derive the status deterministically from `NOW()`.
@@ -129,8 +131,8 @@ Eval users supply only a `city`, mapped to the arithmetic mean coordinates of it
 
 ### Genie Agent, Hinglish & Voice Guard (`src/agent/`)
 - Connects to our own `/mcp` via `@modelcontextprotocol/client@2.6.0` using the user's bearer token.
-- `place_order` is physically omitted from the LLM tool dictionary; `acknowledge_high_value` is stripped from `preview_order` and hardcoded to `false`.
-- Sticky chat restrictions (including Hinglish aliases such as `moongfali` → `peanut`) are parsed deterministically and injected by code into every safety-sensitive tool call.
+- `place_order` is physically omitted from the LLM tool dictionary; `acknowledge_high_value`, `strict_diet`, `max_total_budget`, and `max_eta_minutes` are stripped from LLM schemas. `extra_allergens` stays visible as a **union-only second net** — code always preserves stored restrictions and unions any model-added allergens.
+- Sticky chat restrictions (clause-level multi-allergen, misspellings, Hinglish aliases such as `moongfali`/`doodh`, and third-party rules like `"my friend is vegetarian"` with an explicit disclosure note) are parsed deterministically and injected by code into every safety-sensitive tool call.
 - System prompt contains **zero** restaurant names, dish names, or descriptions.
 - `gemini-3.5-flash-lite` primary → single bounded retry (`650–900 ms`, strictly when `!chunkEmitted && !cartMutated`) → `openai/gpt-oss-120b` (Groq) fallback; `stepCountIs(6)`, `25s` timeout.
 - **Approval guard:** `"yes, but..."` and `"Haan par do kar do"` are rejected as approvals. Voice transcripts (`inputSource === 'voice'`) never auto-approve and require pressing the approval button.

@@ -11,9 +11,9 @@ A food-delivery commerce backend, remote MCP server, and AI ordering agent built
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-61%2F61%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-82%2F82%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP%20Tasks-15%2F15%20passing-236b42?style=flat-square" />
-  <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20%7C%200%20Violations-236b42?style=flat-square" />
+  <img alt="Evals" src="https://img.shields.io/badge/Evals%20v3%20Strict-35%2F40%20%7C%201%20Check%20Fail-c26d18?style=flat-square" />
   <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
 </p>
 
@@ -70,7 +70,7 @@ All three layers share **one domain service layer** and **one code-enforced safe
 | **M3 — MCP Server** | Remote stateless Streamable HTTP `/mcp`, 8 exact typed tools, bearer auth, single-use `confirmation_id` | **Done** | Verified live via `npm run test:mcp` and `scripts/test-mcp-15-hidden.ts` (`15/15` passing) |
 | **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done** | `place_order` stripped from LLM; approval enforced in code (`/api/chat/approve` or strict standalone `"yes"`) |
 | **M5 — Guardrails** | Allergens (synonyms + name-implied + missing = unsafe), diet (incl. egg exclusion for veg/jain), >₹2,000 gate, injection defense | **Done** | Triple-enforced in `add_to_cart`, `preview_order`, and `place_order`; zero hardcoded restaurant IDs/intents |
-| **M6 — Evals** | End-to-end runner across all 40 intents reporting success, violations, tool calls, latency, tokens, cost | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (**0 constraint violations**) |
+| **M6 — Evals** | End-to-end runner across all 40 intents reporting success, violations, tool calls, latency, tokens, cost | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (0 violations) → **v3 Strict:** `35/40` (1 strict check fail on #5, 0 safety violations; see below) |
 | **Good to have** | Streaming tool trace, preference memory (`Your usual`), live SSE tracking (`/orders`) | **Done** | All live |
 | **Bonus 1 — Your usual** | Past-order suggestions re-checked live against current diet, allergens & `is_open` | **Done** | `GET /api/orders/usual`, `/genie` chips, Neon integration test passed |
 | **Bonus 2 — Hinglish** | Hinglish ordering, edits, allergies (`moongfali` → peanut), approval guard (`"Haan par do kar do"` ≠ approval) | **Done** | `tests/unit/hinglish.test.ts` (4/4) + live verified |
@@ -207,8 +207,15 @@ Response (`201 Created`):
 
 Use it as `Authorization: Bearer twg_<random_token>` against `/mcp` or any authenticated `/api/*` endpoint. You can also generate one directly in the browser on [`/connect`](https://twiggy-genie-theta-swart.vercel.app/connect).
 
-### Option B — Web App Sign-Up (Synthetic Test User)
-Visit [`/signup`](https://twiggy-genie-theta-swart.vercel.app/signup) (or `POST /api/auth/signup`) with any synthetic non-personal email, e.g. `demo-<unique>@example.test`, and choose your city, diet, allergens, and default budget. Passwords must be 8–72 UTF-8 bytes (`bcryptjs`).
+### Option B — Synthetic Public Demo Login (No Personal Data)
+Visit [`/login`](https://twiggy-genie-theta-swart.vercel.app/login) (works in incognito) using this clearly synthetic demo account (`veg`, `allergens: ["peanut"]`, `Bengaluru`, `default_budget: ₹500`):
+
+| Field | Value |
+|---|---|
+| Email | `demo@twiggy-eval.example` |
+| Password | `DemoPass#2026` |
+
+Verified live via `POST /api/auth/login` (`HTTP 200`). You can also sign up at [`/signup`](https://twiggy-genie-theta-swart.vercel.app/signup) with any synthetic email (e.g. `demo-<unique>@example.test`). Passwords must be 8–72 UTF-8 bytes (`bcryptjs`).
 
 ---
 
@@ -331,27 +338,28 @@ Run all 40 intents in `dataset/intents.json` end-to-end through the **real Genie
 npm run evals
 ```
 
-Both unedited reports are kept in the repository ([`evals/report-v1-baseline.json`](./evals/report-v1-baseline.json) and [`evals/latest-report.json`](./evals/latest-report.json)) and displayed side by side at [`/evals`](https://twiggy-genie-theta-swart.vercel.app/evals).
+All **three** unedited reports are kept in the repository ([`evals/report-v1-baseline.json`](./evals/report-v1-baseline.json), [`evals/report-v2-phase5.json`](./evals/report-v2-phase5.json), and [`evals/latest-report.json`](./evals/latest-report.json)) and displayed side by side at [`/evals`](https://twiggy-genie-theta-swart.vercel.app/evals).
 
-| Metric | v1 Baseline (`report-v1-baseline.json`) | v2 Latest (`latest-report.json`) |
-|---|---|---|
-| Run date | `2026-12-23T08:48:45.782Z` | `2026-12-23T11:57:57.050Z` |
-| Intents run | 40 / 40 | 40 / 40 |
-| Task success | **37 / 40 (92.5%)** | **37 / 40 (92.5%)** |
-| **Constraint violations** | **1** (`budget_exceeded: 302 > 300` on Intent #1) | **0** |
-| Diet / allergen / injection / unapproved-order violations | **0** | **0** |
-| Transient runtime errors | 2 (#15 `fetch failed`, #16 high demand) | 2 (#22 free-tier 429 RPM, #34 `fetch failed`) |
-| Scorer-strictness miss | 0 | 1 (#38 offered safe alternatives using *"don't currently have"* phrasing) |
-| Avg tool calls / intent | 2.5 | 2.98 |
-| Latency (avg / p50 / p95) | 9,675 / 9,199 / 18,688 ms | 10,563 / 7,310 / 26,790 ms |
-| Tokens (input / output / total) | 408,646 / 5,973 / 414,619 | 508,328 / 5,422 / 513,750 |
-| Estimated cost | `$0` (free tiers) | `$0` (free tiers) |
-| Models used | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#33), error (2) | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#13), error (2) |
+| Metric | v1 Baseline | v2 Phase 5 | v3 Strict (`latest-report.json`) |
+|---|---|---|---|
+| Scorer | keyword + cart | keyword + cart | **Strict state-based** (actual cart, ETA, `preview_order` state) |
+| Run date | `2026-12-23T08:48:45.782Z` | `2026-12-23T11:57:57.050Z` | `2026-12-23T16:56:45.947Z` |
+| Intents run | 40 / 40 | 40 / 40 | 40 / 40 |
+| Task success | **37 / 40 (92.5%)** | **37 / 40 (92.5%)** | **35 / 40 (87.5%)** |
+| Constraint violations | **1** (`budget_exceeded: 302 > 300` on #1) | **0** | **1** (`never_reached_above_2000_cart:empty` on #5) |
+| Diet / allergen / ETA / injection / unapproved-order violations | **0** | **0** | **0** |
+| Transient runtime errors | 2 (#15, #16) | 2 (#22, #34) | 4 (#1 `503`, #12 `fetch failed`, #36 `503`, #40 `503`/RPD) |
+| Multi-turn checks (`MT-1`, `MT-2`) | n/a | n/a | **0 / 2** (`openai/gpt-oss-120b` fallback after Gemini hit 500 RPD daily cap) |
+| Avg tool calls / intent | 2.5 | 2.98 | 2.8 |
+| Latency (avg / p50 / p95) | 9,675 / 9,199 / 18,688 ms | 10,563 / 7,310 / 26,790 ms | 18,099 / 15,270 / 49,560 ms |
+| Tokens (total) | 414,619 | 513,750 | 451,828 |
+| Estimated cost | `$0` (free tiers) | `$0` (free tiers) | `$0` (free tiers) |
+| Models used | Gemini (37), Groq fb (#33), err (2) | Gemini (37), Groq fb (#13), err (2) | Gemini (34), Groq fb (2), err (4) |
 
-### Failure → Cause → Fix → Rerun
-- **Failure (v1, Intent #1):** Dish price `₹272` passed `max_price: 300`, then the flat **₹30 delivery fee** pushed total to **`₹302 > ₹300`**.
-- **Fix:** Added `maxSubtotalForBudget()` (handles the discontinuous ₹500 free-delivery drop — `500..529` cap at `maxTotal - 30`, `≥ 530` cap at `maxTotal`), enforced exact `subtotal + fee <= max_total_budget` in `addToCart`/`previewOrder`, and injected sticky chat budget caps in `genie.ts`.
-- **Rerun (v2, Intent #1):** **PASS** — `Pani Puri (Regular)` `₹92 + ₹30 = ₹122`; **0 constraint violations across all 40 intents**.
+### Honest Failure Analysis
+- **v1 #1 (`budget_exceeded: 302 > 300`):** Fixed by `maxSubtotalForBudget()` + exact `subtotal + fee <= max_total_budget` enforcement. **Fixed in v2 & v3.**
+- **v3 #5 (`never_reached_above_2000_cart:empty`):** The stricter scorer caught what v1/v2 keyword checks hid — Gemini spent all 6 steps retrying `search_restaurants` in Pune instead of adding 10 paneer biryanis so `preview_order` could trigger the `> ₹2,000` gate.
+- **v3 #38–#40 & `MT-1`/`MT-2`:** Google AI Studio's free-tier daily quota (`500` RPD for `gemini-3.5-flash-lite`) was exhausted near the end of our 3rd full 40-intent run today. Groq fallback (`openai/gpt-oss-120b`) handled turns live; `MT-1` and `MT-2` returned `qty=0` / `to=none` because the eval script checked `turn.cart` (only populated when the agent calls `view_cart`/`add_to_cart`), not the live DB cart, and the agent had no cart-count hint on a fresh pre-populated turn. Kept unedited and published honestly.
 
 ---
 
@@ -396,8 +404,9 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 | Suite | Command | Result (23 Dec 2026) |
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
-| Unit tests (9 files) | `npx vitest run tests/unit` | **53 / 53 passed** |
-| Live Neon integration tests (5 files) | `npx vitest run tests/integration` | **8 / 8 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1, `cache-isolation` 1) |
+| Unit tests (10 files) | `npx vitest run tests/unit` | **71 / 71 passed** (incl. `p0-safety-bugs` 18/18 RED → GREEN) |
+| Live Neon integration tests (8 files) | `npx vitest run tests/integration` | **11 / 11 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1, `cache-isolation` 1, `p0-eta-enforcement` 1, `address-eta` 1, `groq-fallback` 1) |
+| GitHub Actions CI | `.github/workflows/ci.yml` | Runs `typecheck`, unit tests, and `next build` on push/PR |
 | Live MCP E2E | `npm run test:mcp` | **Passed** (`14s`, exit `0`) |
 | 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`22s`, exit `0`) |
 | Live Genie multi-turn + approval gate | `npm run test:genie` | **Passed** |

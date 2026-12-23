@@ -60,8 +60,22 @@ Workspace: `C:\Projects\AJ`
   - Finalized `README.md`, `ARCHITECTURE.md` (14 tables, explicit per-instance rate-limit note), `AI_USAGE.md`, and `PROGRESS.md`.
   - Added safe URL-separated edge caching (`/api/catalog/restaurants`, `/api/catalog/restaurants/[id]` with `public, s-maxage=60, stale-while-revalidate=300`, `/api/evals` with `s-maxage=300`; MCP and all personalised/auth/cart/order/chat/group/health routes remain uncached `private, no-store`). Verified cross-user allergy isolation (`tests/integration/cache-isolation.test.ts`), live `X-Vercel-Cache: HIT`, and recorded both `k6` runs separately (different endpoints/workloads — not a like-for-like speedup; local `1.7 MB/s` ceiling noted as likely explanation, not proven). `/explore` and `/restaurants/[id]` still call `/api/restaurants*` (uncached).
 
-## Next (Ready for Manual Submission)
-- User reviews final checklist, incognito check on live URL, and submits manually before Sunday 27 December 2026, 11:59 PM IST. Nothing submitted automatically.
+- **P0 Hardening (Dec 23 Night — `09c5d61`):**
+  - Wrote failing TDD suite `tests/unit/p0-safety-bugs.test.ts` (`18/18` RED), then fixed all 5 safety bugs (`18/18` GREEN, `71/71` total unit tests, `p0-eta-enforcement.test.ts` live Neon `1/1`, migration `0003_add_max_eta_minutes.sql` applied):
+    1. Clause-level multi-allergen + misspelling + Hinglish extraction (`restrictions-parser.ts`).
+    2. `extra_allergens` exposed to LLM as union-only second net (`genie.ts`).
+    3. `expandAllergen("nuts")` blocks BOTH `peanut` and `tree_nut`; unknown profile allergens handled safely (`safety.ts`).
+    4. `max_eta_minutes` parsed (unit lookahead prevents `"within 60 minutes"` → ₹60), persisted monotonically, enforced in `search`, `add_to_cart`, and `preview_order`.
+    5. Third-party restrictions keep stricter rule and emit explicit disclosure note.
+- **P1 Proof & Submission (Dec 23 Night — `718379d` + v3 Strict Evals):**
+  - GitHub Actions CI (`.github/workflows/ci.yml`: typecheck, unit tests, production build).
+  - Fixed `address-eta` bug (`resolveAddressCoords` in `cities.ts` — `tests/integration/address-eta.test.ts` RED → GREEN).
+  - Verified live Groq fallback with invalid Gemini key (`tests/integration/groq-fallback.test.ts` passed).
+  - Created synthetic demo user `demo@twiggy-eval.example` / `DemoPass#2026` (live `POST /api/auth/login` → `200`).
+  - Upgraded `evals/run-evals.ts` to strict state-based scoring (`v3-strict-state-based`), preserved `evals/report-v2-phase5.json`, ran all 40 intents + 2 multi-turn checks: **`35/40 (87.5%)`**, `1` constraint fail (`never_reached_above_2000_cart:empty` on #5), `0` safety/ETA/injection violations, `4` transient/RPD errors (`gemini-3.5-flash-lite` hit `500` RPD free-tier daily cap on #38–#40), `MT-1`/`MT-2` `0/2` (Groq fallback ran; eval script checked `turn.cart` instead of live DB cart). All 3 reports published unedited in `README.md` and `/evals`.
+
+## Next (P1 Gate Review → P2 Judge Mode & UI Polish)
+- Honest note before P2: P1.2 strict evals ran and revealed real failures (`#5`, `MT-1`, `MT-2`, and Gemini's 500 RPD daily cap). Incognito browser login verification for `demo@twiggy-eval.example` can be checked with Playwright in P2. Do NOT claim `#5` or `MT-1`/`MT-2` passed yet!
 
 ## Known Bugs / Dataset Quirks to Handle
 - `README.md` says `spice_level` is `1 to 5`, but real data has **0 to 5** (430 dishes at `0`).
