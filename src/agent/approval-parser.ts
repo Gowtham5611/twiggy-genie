@@ -45,26 +45,43 @@ const STANDALONE_APPROVALS = new Set([
   'ha',
   'haan ji',
   'haan order karo',
+  'haan order kar do',
   'order karo',
+  'order kar do',
   'confirm karo',
+  'confirm kar do',
+  'pakka order karo',
+  'pakka order kar do',
+  'pack kar do',
+  'bhej do',
   'theek hai order karo',
+  'theek hai order kar do',
+  'bilkul order karo',
 ]);
 
 const MODIFIER_OR_NEGATION_PATTERN =
-  /\b(but|except|however|though|change|swap|replace|instead|actually|wait|hold|no|not|dont|don't|do not|without|make it|add|remove|delete|drop|less|more|extra|spicy|spicier|mild|milder|cancel|maybe|later|also|and then|plus|only)\b/i;
+  /\b(but|except|however|though|change|swap|replace|instead|actually|wait|hold|no|not|dont|don't|do not|without|make it|add|remove|delete|drop|less|more|extra|spicy|spicier|mild|milder|cancel|maybe|later|also|and then|plus|only|par|lekin|magar|bas|badal|badlo|hata|hatao|daal|daalo|aur|nahi|nhi|na|mat|ruko|ek minute|kam|zyada|teekha|meetha|bina|kar do|bana do|do kar|teen kar)\b/i;
 
 export function isClearApproval(rawText: string): boolean {
   if (typeof rawText !== 'string') return false;
   const trimmed = rawText.trim();
   if (!trimmed || trimmed.length > 60) return false;
   if (trimmed.includes('?') || trimmed.includes('₹') || /\d/.test(trimmed)) return false;
-  if (MODIFIER_OR_NEGATION_PATTERN.test(trimmed)) return false;
-
+  // Special allowlist check for clean standalone approval phrases that end in "kar do"
   const cleaned = trimmed
     .toLowerCase()
     .replace(/[.!,]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return STANDALONE_APPROVALS.has(cleaned);
+  if (STANDALONE_APPROVALS.has(cleaned)) {
+    // Reject even if phrase matched only when modifier/caveat words appear
+    if (/\b(par|lekin|magar|bas|but|except|however|badal|hata|kam|zyada|teekha|nahi|nhi|mat|ruko|do kar|teen kar|aur|swap|change|add|remove|make it|without|bina)\b/i.test(cleaned)) {
+      return false;
+    }
+    return true;
+  }
+
+  if (MODIFIER_OR_NEGATION_PATTERN.test(trimmed)) return false;
+  return false;
 }
