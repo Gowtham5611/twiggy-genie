@@ -7,7 +7,7 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-1%20of%206%20Complete-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-1%20Complete%20%7C%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
@@ -48,10 +48,12 @@ The system is being built around three layers that share a single domain service
 
 | Environment | Status | URL |
 |---|---|---|
-| Production (Vercel) | **In progress** | *Not deployed yet — Vercel import pending.* |
+| Production (Vercel, `sin1`) | **Live** | https://twiggy-genie-theta-swart.vercel.app |
+| Health Check | **Live** | https://twiggy-genie-theta-swart.vercel.app/api/health |
+| Eval Token Endpoint | **Live** | `POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token` |
 | Repository | **Done** | https://github.com/Gowtham5611/twiggy-genie |
 
-*No screenshots or invented metrics are included yet; real screenshots, eval numbers, and load-test results will be added once those phases run.*
+*No screenshots or invented metrics are included; real screenshots, eval numbers, and load-test results will be added once those phases run.*
 
 ---
 
@@ -63,7 +65,7 @@ The system is being built around three layers that share a single domain service
 | **Health Check** | `GET /api/health` (app + DB readiness + row counts) | **Done** | Verified locally against production build (`200 OK`) |
 | **Eval Token** | `POST /api/eval/token` creates fresh user + bearer token | **Done** | Exact contract `{ diet, allergens, city, budget? } → { token }` |
 | **Auth & Profile (M1)** | Sign up, log in, log out, get/update profile, per-user token hashes | **Done** | `bcryptjs` rejecting >72 UTF-8 bytes; SHA-256 token hashes; UI pages planned |
-| **Vercel Deploy** | Live public URL with `GET /api/health` and `POST /api/eval/token` | **In progress** | Build passes locally; awaiting Vercel project import |
+| **Vercel Deploy** | Live public URL with `GET /api/health` and `POST /api/eval/token` | **Done** | Live at `twiggy-genie-theta-swart.vercel.app` (region pinned to `sin1` near Neon `ap-southeast-1`) |
 | **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Planned** | Phase 2 |
 | **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Planned** | Phase 2 (tests first) |
 | **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Planned** | Phase 3 |
