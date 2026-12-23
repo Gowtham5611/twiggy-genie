@@ -47,10 +47,14 @@ Workspace: `C:\Projects\AJ`
   - Built full Kitchen Pass UI (`/` with live `safety.ts` allergen demo, `/explore`, `/restaurants/[id]`, `/orders` with live SSE tracking `/api/orders/[id]/stream`, `/connect` with 1-click test token, `/evals` + `/api/evals` comparing v1 & v2). All 12 live routes HTTP `200`.
   - Passed Playwright E2E live (`sign up -> chat -> approve -> track on /orders`, **15.0s**).
   - Reran all 40 intents (`evals/latest-report.json`): **37/40 (92.5%)**, **0 constraint violations** (Intent #1 now **PASS**, `₹92 + ₹30 = ₹122`), 1 strict-regex wording miss (#38 offered safe alternatives), 2 transient errors (#22 rate-limit, #34 `fetch failed`), live Groq fallback passed (#13).
+- **Bonus Phase (Dec 23 PM — 4/4 Complete, one at a time):**
+  1. **Your usual (`361d632`):** `src/services/memory.service.ts` + `GET /api/orders/usual` + `/genie` chips. Real past orders re-checked live against current diet, allergens, and `is_open`. Neon integration test passed; live check (`401` unauth / `200` auth) passed.
+  2. **Hinglish (`c120d6a`):** Extended `restrictions-parser.ts` & `approval-parser.ts` + Genie language mirroring. `tests/unit/hinglish.test.ts` (4/4) + live check (`"mujhe moongfali se allergy hai"` blocked peanut; `"Haan par do kar do"` updated qty to 2 without approving).
+  3. **Voice in/out (`444e510`):** `src/components/VoiceControls.tsx` (Web Speech APIs + text fallback + transcript + `en-IN`/`hi-IN`) + server-side `shouldAutoApproveText(text, 'voice') === false` guard requiring physical button press for voice orders (`tests/unit/voice-guard.test.ts` 2/2).
+  4. **Group orders:** `0002_free_santa_claus.sql`, `src/services/group.service.ts`, `/api/groups*`, `/group`, `/group/[token]`. Expiring SHA-256 hashed share links, per-friend allergy enforcement, organiser-only preview/checkout (`403` for non-organiser), zero organiser PII/token leak. Neon integration test passed.
 
-## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 26 (Optional Bonus — only after user approves): Hinglish → Voice in/out → "Your usual" → Group orders.
-- Dec 27 (Phase 6): k6 load tests (50, 200, 500, 1000 VUs on search/menu/cart + small LLM test), final README/ARCHITECTURE/incognito check, 3-line submission summary (< 600 chars).
+## Next (Phase 6 — Dec 27 Target)
+- k6 load tests (50, 200, 500, 1000 VUs on search/menu/cart + small LLM test), final README/ARCHITECTURE polish, incognito live check, 3-line submission summary (< 600 chars).
 
 ## Known Bugs / Dataset Quirks to Handle
 - `README.md` says `spice_level` is `1 to 5`, but real data has **0 to 5** (430 dishes at `0`).

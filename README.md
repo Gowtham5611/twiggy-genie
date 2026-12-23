@@ -7,11 +7,11 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-5%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-5%20%2B%20Bonus%20(4%2F4)%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-48%2F48%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-56%2F56%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="E2E" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
   <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20%7C%200%20Violations-236b42?style=flat-square" />
 </p>
@@ -75,7 +75,7 @@ The system is being built around three layers that share a single domain service
 | **Kitchen Pass UI** | Landing live allergen demo, Genie, Explore, Restaurant, Orders SSE, Profile, Connect, Evals | **Done** | All 12 live routes HTTP `200`; Playwright E2E passing; reduced-motion & AA contrast |
 | **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (**0 constraint violations**!) |
 | **Load Testing** | k6 scripts at 50 / 200 / 500 / 1000 VUs + small LLM run | **Planned** | Phase 6 |
-| **Bonus (G1–G3, +30)** | Hinglish, voice in/out, "your usual", group orders | **Planned** | Only after all mandatory items pass |
+| **Bonus (+30)** | "Your usual", Hinglish, Voice in/out, Group orders | **Done (4/4)** | All 4 built, tested, and deployed with existing guardrails & MCP tool names unchanged |
 
 ---
 

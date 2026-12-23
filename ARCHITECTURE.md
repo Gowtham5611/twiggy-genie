@@ -158,6 +158,11 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 - Delivery fee drops from ₹30 to ₹0 at subtotal `₹500`. `maxSubtotalForBudget(maxTotal)` returns `max(0, maxTotal - 30)` for `maxTotal < 530` (so `471..499 + ₹30` never slips past `500..529` in search filters) and `maxTotal` for `maxTotal >= 530`.
 - `addToCart` and `previewOrder` check the exact total `subtotal + calculateDeliveryFee(subtotal) <= max_total_budget`, so a single `₹500` dish (₹0 fee) is still allowed directly.
 
+### Group Orders (`Implemented — Bonus 4`)
+- `group_orders` stores only the SHA-256 hash of the expiring `grp_...` share link (`expires_at` default +2h). Public `GET /api/groups/[token]` returns only restaurant/menu/guest items — never organiser email, address, `user_id`, or bearer token.
+- Each friend's `POST /api/groups/[token]/items` is validated against **that friend's own** diet and allergens via `evaluateDishSafety`, so one guest's peanut allergy never restricts another guest.
+- `POST /api/groups/[token]/checkout` enforces `group.organiserUserId === user.id` (`403` otherwise), re-verifies every item against its owner's profile, and reuses the existing `cart` → `previewOrder` (`> ₹2,000` gate) → atomic `placeOrder` flow bound by `cart_hash`.
+
 ## 6. Architecture Trade-Offs (No Unneeded Moving Parts)
 
 | Component Not Added | Why | Revisit Trigger |

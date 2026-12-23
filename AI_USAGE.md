@@ -34,6 +34,11 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Added bounded single retry (guarded by `!chunkEmitted && !cartMutated`) before Groq fallback, plus per-instance rate limiting on chat/auth (never `/mcp` or `/api/eval/token`).
   - Built remaining Kitchen Pass UI pages (`/`, `LiveAllergenDemo`, `/explore`, `/restaurants/[id]`, `/orders` SSE, `/connect`, `/evals`) and Playwright E2E (`1 passed, 15.0s` live).
   - Reran all 40 intents keeping `evals/report-v1-baseline.json` intact: **37/40 (92.5%), 0 constraint violations** (Intent #1 fixed).
+- **2026-12-23 (Bonus Phase — 4/4, one at a time):**
+  - Bonus 1 (`Your usual`): `memory.service.ts`, `GET /api/orders/usual`, `/genie` chips, live safety re-check (`tests/integration/usual.test.ts`).
+  - Bonus 2 (`Hinglish`): extended parsers + reply mirroring; verified `"mujhe moongfali se allergy hai"` blocks peanut and `"Haan par do kar do"` does not approve (`tests/unit/hinglish.test.ts` + live check).
+  - Bonus 3 (`Voice in/out`): `VoiceControls.tsx` (Web Speech APIs + text fallback + transcript) + `shouldAutoApproveText(text, 'voice') === false` server guard (`tests/unit/voice-guard.test.ts`).
+  - Bonus 4 (`Group orders`): `0002_free_santa_claus.sql`, `group.service.ts`, `/api/groups*`, `/group`, `/group/[token]` with hashed share links, per-friend allergy checks, organiser-only approval, zero organiser token leak (`tests/integration/group-order.test.ts`).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.
