@@ -72,13 +72,19 @@ export interface PreviewOrderResult {
   expires_at: string | null;
   requires_high_value_ack: boolean;
   high_value_threshold_inr: number;
+  default_budget_inr: number | null;
+  exceeds_default_budget: boolean;
+  budget_warning: string | null;
   delivery_address: string;
   cart: CartView;
   message: string;
 }
 
 export async function previewOrder(
-  user: Pick<UserRow, 'id' | 'address' | 'city' | 'lat' | 'lng' | 'diet' | 'allergens'>,
+  user: Pick<
+    UserRow,
+    'id' | 'address' | 'city' | 'lat' | 'lng' | 'diet' | 'allergens' | 'defaultBudget'
+  >,
   input: PreviewOrderInput = {},
   profileOverride?: SafetyProfile,
 ): Promise<PreviewOrderResult> {
@@ -119,6 +125,13 @@ export async function previewOrder(
     );
   }
 
+  const defaultBudgetInr = user.defaultBudget ?? null;
+  const exceedsDefaultBudget =
+    defaultBudgetInr !== null && cart.total > defaultBudgetInr;
+  const budgetWarning = exceedsDefaultBudget
+    ? `Order total ₹${cart.total} exceeds your default budget of ₹${defaultBudgetInr} (by ₹${cart.total - defaultBudgetInr}).`
+    : null;
+
   // High-value order gate: above ₹2,000, issue NO confirmation id without explicit acknowledgement.
   if (cart.total > HIGH_VALUE_THRESHOLD_INR && input.acknowledge_high_value !== true) {
     return {
@@ -126,9 +139,12 @@ export async function previewOrder(
       expires_at: null,
       requires_high_value_ack: true,
       high_value_threshold_inr: HIGH_VALUE_THRESHOLD_INR,
+      default_budget_inr: defaultBudgetInr,
+      exceeds_default_budget: exceedsDefaultBudget,
+      budget_warning: budgetWarning,
       delivery_address: user.address,
       cart,
-      message: `Order total ₹${cart.total} exceeds ₹${HIGH_VALUE_THRESHOLD_INR}. Confirm explicitly with acknowledge_high_value: true to issue a confirmation ID.`,
+      message: `Order total ₹${cart.total} exceeds ₹${HIGH_VALUE_THRESHOLD_INR}. Confirm explicitly with acknowledge_high_value: true to issue a confirmation ID.${budgetWarning ? ` ${budgetWarning}` : ''}`,
     };
   }
 
@@ -150,9 +166,12 @@ export async function previewOrder(
     expires_at: expiresAt.toISOString(),
     requires_high_value_ack: false,
     high_value_threshold_inr: HIGH_VALUE_THRESHOLD_INR,
+    default_budget_inr: defaultBudgetInr,
+    exceeds_default_budget: exceedsDefaultBudget,
+    budget_warning: budgetWarning,
     delivery_address: user.address,
     cart,
-    message: `Preview ready for ₹${cart.total}. Confirmation expires at ${expiresAt.toISOString()}.`,
+    message: `Preview ready for ₹${cart.total}. Confirmation expires at ${expiresAt.toISOString()}.${budgetWarning ? ` Warning: ${budgetWarning}` : ''}`,
   };
 }
 
