@@ -76,6 +76,16 @@ interface PlacedOrder {
   eta_minutes: number;
 }
 
+interface UsualSuggestion {
+  dish_id: string;
+  name: string;
+  restaurant_name: string;
+  price: number;
+  order_count: number;
+  safe: boolean;
+  blocked_reasons: string[];
+}
+
 export default function GeniePage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -89,6 +99,7 @@ export default function GeniePage() {
   const [cart, setCart] = useState<CartState | null>(null);
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
+  const [usuals, setUsuals] = useState<UsualSuggestion[]>([]);
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
@@ -122,6 +133,14 @@ export default function GeniePage() {
       })
       .catch(() => setError('Could not load Genie chat.'))
       .finally(() => setLoading(false));
+
+    fetch('/api/orders/usual?include_blocked=true')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        setUsuals(json.usuals ?? []);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -390,14 +409,47 @@ export default function GeniePage() {
 
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
               {messages.length === 0 && (
-                <div className="rounded-lg border border-dashed border-[var(--border)] p-5 text-sm text-[var(--ink-muted)]">
-                  <p className="font-medium text-[var(--ink)]">Try asking:</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
-                    <li>&ldquo;Order something spicy under 300 that arrives in 30 minutes, no peanuts&rdquo;</li>
-                    <li>&ldquo;Make it two&rdquo; (after an item is added)</li>
-                    <li>&ldquo;Swap it for something less spicy&rdquo;</li>
-                    <li>&ldquo;Something nice&rdquo; (asks one clarifying question)</li>
-                  </ul>
+                <div className="space-y-3">
+                  {usuals.length > 0 && (
+                    <div className="ticket-stamp rounded-lg border border-[var(--leaf)]/40 bg-[var(--leaf)]/5 p-4">
+                      <p className="font-ticket text-[11px] font-bold uppercase tracking-widest text-[var(--leaf)]">
+                        Your Usual (Re-checked Live)
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {usuals.map((u) => (
+                          <button
+                            key={u.dish_id}
+                            type="button"
+                            disabled={!u.safe}
+                            onClick={() =>
+                              setInput(
+                                `Add my usual ${u.name} (${u.dish_id}) from ${u.restaurant_name} and preview my order.`,
+                              )
+                            }
+                            title={u.safe ? 'Click to prefill Genie message' : u.blocked_reasons.join(' ')}
+                            className={`rounded-md border px-2.5 py-1.5 font-ticket text-xs text-left ${
+                              u.safe
+                                ? 'border-[var(--leaf)]/50 bg-[var(--paper-elevated)] hover:border-[var(--ink)]'
+                                : 'cursor-not-allowed border-[var(--chilli)]/40 bg-[var(--chilli)]/5 line-through opacity-75'
+                            }`}
+                          >
+                            {u.name} · ₹{u.price} ({u.order_count}×)
+                            {!u.safe && ' — blocked'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-lg border border-dashed border-[var(--border)] p-5 text-sm text-[var(--ink-muted)]">
+                    <p className="font-medium text-[var(--ink)]">Try asking:</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                      <li>&ldquo;Order something spicy under 300 that arrives in 30 minutes, no peanuts&rdquo;</li>
+                      <li>&ldquo;Make it two&rdquo; (after an item is added)</li>
+                      <li>&ldquo;Swap it for something less spicy&rdquo;</li>
+                      <li>&ldquo;Something nice&rdquo; (asks one clarifying question)</li>
+                    </ul>
+                  </div>
                 </div>
               )}
 
