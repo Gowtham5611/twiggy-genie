@@ -24,9 +24,16 @@ Workspace: `C:\Projects\AJ`
   - Verified `drizzle-orm/neon-http` throws `"No transactions support in neon-http driver"`; added `withTransaction()` using `@neondatabase/serverless` `Pool` (Node 24 native WebSocket) in `src/db/index.ts`.
   - Built `src/lib/ranking.ts`, `src/services/{catalog,cart,order,restrictions}.service.ts`, and 10 thin REST API routes (`/api/restaurants*`, `/api/cart*`, `/api/orders*`).
   - Verified `tsc --noEmit` (0 errors), `vitest run` (`39/39` passed: 35 unit + 4 live Neon integration/concurrency trap tests proving 2 simultaneous `place_order` calls create exactly 1 order), and `next build` (18 routes compiled).
+- **Phase 3 (Dec 23 PM):**
+  - Installed `mcp-handler@2.6.0`, `@modelcontextprotocol/server@2.6.0`, and `@modelcontextprotocol/client@2.6.0` (verified real v2 APIs directly from `node_modules`).
+  - Added default-budget warning fields (`default_budget_inr`, `exceeds_default_budget`, `budget_warning`) to `previewOrder` in `src/services/order.service.ts`.
+  - Built all 8 typed MCP tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) in `src/mcp/tools.ts`, stateless auth wrapper (`withMcpAuth`, `required: true`) in `src/mcp/server.ts`, and mounted at `/mcp` (`src/app/mcp/route.ts`).
+  - Added `tests/unit/mcp-contract.test.ts` (`37/37` unit tests passing) and `scripts/test-mcp-e2e.ts` (`npm run test:mcp`).
+  - Verified **live** against `https://twiggy-genie-theta-swart.vercel.app/mcp` (`14s`, exit `0`, 8/8 checks including 401 probes, exact 8 tools/schemas/annotations, R007 sanitized, allergen/diet/tighten-only/closed traps, >₹2,000 + budget warning, reused confirmation, cross-user isolation, track & cancel).
+  - Updated `README.md` with MCP Inspector, Cursor, and Claude Desktop (`mcp-remote`) setup steps.
 
 ## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
+- Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback, NO restaurant text in system prompt, sticky session restrictions, code-level approval gate, explainable ranker), `/genie` streaming chat + live Kitchen Pass ticket + first eval run.
 - Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
 - Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback), streaming chat, sticky session restrictions, Kitchen Pass ticket UI, first eval run.
 - Dec 26 (Phase 5): Remaining pages & polish; bonus only after all mandatory checks pass (Hinglish → voice → "your usual" → group orders).

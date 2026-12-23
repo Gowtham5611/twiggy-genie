@@ -135,8 +135,11 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 - Restaurant and dish descriptions from **any** restaurant never enter the system prompt and are treated strictly as untrusted data.
 - Zero hardcoded intent answers or restaurant IDs; missing restaurants return a clear not-found message with real open alternatives.
 
-### Remote MCP Server (`Phase 3`)
-- Stateless Streamable HTTP at `/mcp` using `mcp-handler` v2 + `@modelcontextprotocol/server` v2 + `zod` v4, requiring no Redis or sticky sessions on Vercel.
+### Remote MCP Server (`Implemented — Phase 3`)
+- Stateless Streamable HTTP at `/mcp` (`src/app/mcp/route.ts`) using `mcp-handler@2.6.0` + `@modelcontextprotocol/server@2.6.0` + `zod@4.6.7`, requiring no Redis or sticky sessions on Vercel.
+- Protected by `withMcpAuth(..., { required: true })` verifying SHA-256 hashed bearer tokens via `verifyRawToken`. Missing, invalid, expired, or revoked tokens return HTTP `401`.
+- All 8 tools wrap existing domain services directly (zero duplicated business logic), expose typed input & output Zod schemas and accurate read-only/destructive annotations, allow only tightening restrictions (`extra_allergens`, `strict_diet`), and return structured errors `{ code, message, safe_alternatives }`.
+- Verified live via `npm run test:mcp` (`@modelcontextprotocol/client@2.6.0`) against `https://twiggy-genie-theta-swart.vercel.app/mcp`.
 
 ### Genie Agent & LLM Fallbacks (`Phase 4`)
 - Verified live on 23 December 2026 via direct tool-call smoke tests (zero secrets logged):

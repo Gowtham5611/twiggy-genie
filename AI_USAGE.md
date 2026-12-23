@@ -19,6 +19,11 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Verified `neon-http` lacks interactive transactions and added `withTransaction()` via `@neondatabase/serverless` `Pool`.
   - Built `ranking.ts`, `catalog.service.ts`, `cart.service.ts`, `order.service.ts`, `restrictions.service.ts`, and all Phase 2 REST endpoints.
   - Passed 35 unit tests + 4 live Neon integration/concurrency trap tests (`39/39`).
+- **2026-12-23 (Phase 3 — Remote MCP Server `/mcp`):**
+  - Inspected installed `mcp-handler@2.6.0`, `@modelcontextprotocol/server@2.6.0`, and `@modelcontextprotocol/client@2.6.0` `.d.ts`/README files before coding.
+  - Built 8 typed MCP tools calling existing services (`src/mcp/tools.ts`), `withMcpAuth` bearer-token guard (`src/mcp/server.ts`), and `/mcp` route (`src/app/mcp/route.ts`).
+  - Verified live via `npm run test:mcp` against `https://twiggy-genie-theta-swart.vercel.app/mcp` (all 8 E2E & trap checks passed).
+  - Documented MCP Inspector, Cursor, and Claude Desktop (`mcp-remote`) setup in `README.md`.
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.

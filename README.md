@@ -7,11 +7,11 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-2%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-3%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-39%2F39%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-41%2F41%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
 </p>
 
 <p>
@@ -68,7 +68,7 @@ The system is being built around three layers that share a single domain service
 | **Vercel Deploy** | Live public URL with `GET /api/health` and `POST /api/eval/token` | **Done** | Live at `twiggy-genie-theta-swart.vercel.app` (region pinned to `sin1` near Neon `ap-southeast-1`) |
 | **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Done** | Phase 2 REST endpoints live; atomic `place_order` via Neon serverless Pool tx |
 | **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Done** (API/services) | TDD `safety.ts` + live Neon trap tests passing; agent/UI gate in Phase 4 |
-| **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Planned** | Phase 3 |
+| **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Done** | Verified live via `npm run test:mcp` (`@modelcontextprotocol/client` v2) |
 | **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Planned** | Phase 4 |
 | **Kitchen Pass UI** | Ticket UI, allergen stamps, press-and-hold approval, Explore/Orders/Connect/Evals | **Planned** | Phase 4–5 (minimal shell lives at `/`) |
 | **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Planned** | Phase 4 & Phase 6 |
@@ -240,7 +240,7 @@ curl.exe http://localhost:3000/api/auth/me `
 | `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | **Done** | Cart operations with safety checks; mutations void pending confirmations |
 | `POST/GET` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | **Done** | >₹2,000 gate, atomic single-use confirmation tx, timestamp simulator, cancel rules |
 | `POST` | `/api/chat`, `/api/chat/approve` | Auth | **Planned** | Phase 4 streaming Genie agent & user approval gate |
-| `POST/GET/DELETE` | `/mcp` | Bearer | **Planned** | Phase 3 remote Streamable HTTP MCP server |
+| `POST/GET/DELETE` | `/mcp` | Bearer | **Done** | Remote stateless Streamable HTTP MCP server (8 typed tools, 401 on missing/invalid/revoked token) |
 
 All errors follow the structured shape:
 
@@ -256,22 +256,85 @@ All errors follow the structured shape:
 
 ## MCP Tools & Client Setup
 
-> **Status: Planned (Phase 3).** The `/mcp` endpoint and tool handlers are **not implemented yet**.
+**Endpoint:** `https://twiggy-genie-theta-swart.vercel.app/mcp` (stateless Streamable HTTP, `mcp-handler` v2 + `@modelcontextprotocol/server` v2, per-user bearer token).
 
-Planned tool contract (typed Zod input & output schemas, authenticated via per-user bearer token):
+All 8 tools have typed Zod v4 input & output schemas, clear descriptions, read-only/destructive annotations, structured errors (`{ code, message, safe_alternatives }`), and tightening-only optional restrictions (`extra_allergens`, `strict_diet` can never loosen a user's saved profile). User identity comes **only** from the verified bearer token.
 
-| Tool | Purpose | Status |
-|---|---|---|
-| `search_restaurants` | Filter by cuisine, veg/jain, price, rating, ETA, spice, open status | **Planned** |
-| `get_menu` | Fetch a restaurant's menu with safety annotations | **Planned** |
-| `add_to_cart` | Add/swap items (enforces open restaurant + safety module) | **Planned** |
-| `view_cart` | Return items, server-computed integer total, ETA, safety status | **Planned** |
-| `preview_order` | Issue single-use 5-min `confirmation_id` (gated above ₹2,000) | **Planned** |
-| `place_order` | Atomically consume `confirmation_id` and create order | **Planned** |
-| `track_order` | Derive lifecycle status from timestamps | **Planned** |
-| `cancel_order` | Cancel allowed before `OUT_FOR_DELIVERY` | **Planned** |
+| Tool | Annotations | Purpose | Status |
+|---|---|---|---|
+| `search_restaurants` | read-only | Filter by cuisine, veg/jain, price, rating, ETA, spice (0–5), open status | **Done** |
+| `get_menu` | read-only | Fetch menu with per-user safety annotations & labeled untrusted description | **Done** |
+| `add_to_cart` | mutating | Add/swap items (enforces open restaurant + safety module) | **Done** |
+| `view_cart` | read-only | Return items, server-computed integer total, ETA, safety status | **Done** |
+| `preview_order` | mutating | Warns if over default budget; issues single-use 5-min `confirmation_id` (gated > ₹2,000) | **Done** |
+| `place_order` | **destructive** | Atomically consumes `confirmation_id` inside Postgres transaction | **Done** |
+| `track_order` | read-only | Derive lifecycle status deterministically from timestamps | **Done** |
+| `cancel_order` | **destructive** | Cancel allowed only while `PLACED`, `ACCEPTED`, or `PREPARING` | **Done** |
 
-Client configuration (Inspector / Cursor / Claude Desktop) will be added here and on `/connect` once `/mcp` is deployed and verified end-to-end.
+### 1. Get a Bearer Token
+```powershell
+curl.exe -X POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token `
+  -H "Content-Type: application/json" `
+  -d '{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}'
+```
+
+### 2. MCP Inspector
+```powershell
+npx @modelcontextprotocol/inspector
+```
+- **Transport Type:** `Streamable HTTP`
+- **URL:** `https://twiggy-genie-theta-swart.vercel.app/mcp`
+- **Authentication / Custom Header:** `Authorization: Bearer twg_<your-token>`
+- Click **Connect**, then **List Tools** to verify all 8 tools.
+
+### 3. Cursor (`~/.cursor/mcp.json` or `.cursor/mcp.json`)
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "url": "https://twiggy-genie-theta-swart.vercel.app/mcp",
+      "headers": {
+        "Authorization": "Bearer twg_<your-token>"
+      }
+    }
+  }
+}
+```
+
+### 4. Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`)
+Claude Desktop stdio config via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://twiggy-genie-theta-swart.vercel.app/mcp",
+        "--header",
+        "Authorization:${TWIGGY_AUTH_HEADER}"
+      ],
+      "env": {
+        "TWIGGY_AUTH_HEADER": "Bearer twg_<your-token>"
+      }
+    }
+  }
+}
+```
+
+### 5. Automated Live MCP E2E Verification Script
+```powershell
+npm run test:mcp
+```
+Verified on **23 December 2026** against `https://twiggy-genie-theta-swart.vercel.app/mcp` (`14s`, exit code `0`):
+- Missing, invalid, and revoked bearer tokens → all HTTP `401`
+- Exact 8 tools registered with `inputSchema`, `outputSchema`, `description`, and `annotations`
+- `R007` injected description sanitized and paired with `untrusted_data_notice`
+- Allergen, diet (+ loosen blocked via `strict_diet`), and closed-restaurant (`R013`) traps rejected with structured errors
+- `> ₹2,000` gate blocks without ack, warns on default budget, issues `cfm_` with ack
+- Bogus confirmation rejected; full happy-path order placed; reused confirmation rejected (`EMPTY_CART` post-checkout; `CONFIRMATION_ALREADY_USED` also proven in integration tests)
+- Cross-user `track_order` / `cancel_order` rejected (`ORDER_NOT_FOUND`); owner tracked and cancelled cleanly
 
 ---
 
