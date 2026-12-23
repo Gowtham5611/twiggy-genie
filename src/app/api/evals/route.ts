@@ -16,5 +16,12 @@ export async function GET() {
   const evalsDir = path.resolve(process.cwd(), 'evals');
   const latest = readJsonIfExists(path.join(evalsDir, 'latest-report.json'));
   const baseline = readJsonIfExists(path.join(evalsDir, 'report-v1-baseline.json'));
-  return Response.json({ latest, baseline });
+  return Response.json(
+    { latest, baseline },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+      },
+    },
+  );
 }

@@ -53,7 +53,12 @@ export async function GET(
       max_spice: parsed.data.max_spice,
     });
 
-    return Response.json(result);
+    return Response.json(result, {
+      headers: {
+        'Cache-Control': 'private, no-store',
+        Vary: 'Authorization, Cookie',
+      },
+    });
   } catch (err) {
     return toErrorResponse(err);
   }

@@ -43,8 +43,9 @@ export class AppError extends Error {
 }
 
 export function toErrorResponse(err: unknown): Response {
+  const headers = { 'Cache-Control': 'private, no-store' };
   if (err instanceof AppError) {
-    return Response.json(err.toJSON(), { status: err.status });
+    return Response.json(err.toJSON(), { status: err.status, headers });
   }
   console.error('[api-error]', err instanceof Error ? err.message : 'Unknown error');
   return Response.json(
@@ -53,6 +54,6 @@ export function toErrorResponse(err: unknown): Response {
       message: 'Something went wrong on the server.',
       safe_alternatives: [],
     } satisfies StructuredErrorBody,
-    { status: 500 },
+    { status: 500, headers },
   );
 }

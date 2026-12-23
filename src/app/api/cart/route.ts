@@ -8,7 +8,10 @@ export async function GET(request: Request) {
   try {
     const user = await requireRequestUser(request);
     const cart = await viewCart(user);
-    return Response.json({ cart });
+    return Response.json(
+      { cart },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    );
   } catch (err) {
     return toErrorResponse(err);
   }

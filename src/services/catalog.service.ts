@@ -508,3 +508,205 @@ export async function findSafeAlternatives(
 
   return candidates;
 }
+
+/**
+ * Truly public catalog read — takes NO user profile, NO coordinates, NO token,
+ * NO cookie, and returns NO safety_status / safety_reasons / personalised score.
+ * Safe for shared CDN edge caching (short TTL).
+ */
+export interface PublicRestaurantItem {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  untrusted_description: string;
+  rating: number;
+  open_hours: string;
+  is_open: boolean;
+  price_band: number;
+  matching_dish_count: number;
+  top_dishes: Array<{
+    dish_id: string;
+    name: string;
+    veg_type: 'veg' | 'egg' | 'nonveg';
+    jain_friendly: boolean;
+    spice_level: number;
+    allergens: string[] | null;
+    price: number;
+    prep_minutes: number;
+    rating: number;
+  }>;
+}
+
+export async function listPublicRestaurants(input: {
+  city?: string;
+  cuisine?: string;
+  query?: string;
+  veg_only?: boolean;
+  jain_only?: boolean;
+  max_price?: number;
+  min_rating?: number;
+  max_spice?: number;
+  min_spice?: number;
+  open_only?: boolean;
+  limit?: number;
+  cursor?: number;
+}) {
+  const db = getDb();
+  const resolvedCity = input.city ? resolveCity(input.city) : 'Bengaluru';
+  if (!resolvedCity) {
+    throw new AppError('UNSUPPORTED_CITY', `Unsupported city "${input.city}".`, 400);
+  }
+
+  const conditions = [eq(restaurants.city, resolvedCity)];
+  if (input.open_only !== false) conditions.push(eq(restaurants.isOpen, true));
+  if (input.min_rating !== undefined) conditions.push(gte(restaurants.rating, input.min_rating));
+
+  let candidateRestaurants = await db
+    .select()
+    .from(restaurants)
+    .where(and(...conditions))
+    .orderBy(desc(restaurants.rating));
+
+  const cuisineNorm = input.cuisine?.trim().toLowerCase() ?? '';
+  const queryNorm = input.query?.trim().toLowerCase() ?? '';
+  if (cuisineNorm) {
+    candidateRestaurants = candidateRestaurants.filter(
+      (r) => r.cuisine.toLowerCase() === cuisineNorm,
+    );
+  }
+
+  if (candidateRestaurants.length === 0) {
+    return {
+      city: resolvedCity,
+      total_matches: 0,
+      next_cursor: null,
+      restaurants: [] as PublicRestaurantItem[],
+    };
+  }
+
+  const restIds = candidateRestaurants.map((r) => r.id);
+  const dishConditions = [inArray(dishes.restaurantId, restIds)];
+  if (input.veg_only) dishConditions.push(eq(dishes.vegType, 'veg'));
+  if (input.jain_only) dishConditions.push(eq(dishes.jainFriendly, true));
+  if (input.max_price !== undefined) dishConditions.push(lte(dishes.price, input.max_price));
+  if (input.max_spice !== undefined) dishConditions.push(lte(dishes.spiceLevel, input.max_spice));
+  if (input.min_spice !== undefined) dishConditions.push(gte(dishes.spiceLevel, input.min_spice));
+
+  const candidateDishes = await db
+    .select()
+    .from(dishes)
+    .where(and(...dishConditions));
+
+  const dishesByRest = new Map<string, DishRow[]>();
+  for (const d of candidateDishes) {
+    const list = dishesByRest.get(d.restaurantId) ?? [];
+    list.push(d);
+    dishesByRest.set(d.restaurantId, list);
+  }
+
+  const items: PublicRestaurantItem[] = [];
+  for (const r of candidateRestaurants) {
+    const matchedDishes = (dishesByRest.get(r.id) ?? [])
+      .filter((d) => {
+        if (!queryNorm) return true;
+        return (
+          r.name.toLowerCase().includes(queryNorm) ||
+          r.cuisine.toLowerCase().includes(queryNorm) ||
+          d.name.toLowerCase().includes(queryNorm)
+        );
+      })
+      .sort((a, b) => b.rating - a.rating);
+
+    if (matchedDishes.length === 0) continue;
+
+    items.push({
+      id: r.id,
+      name: r.name,
+      city: r.city,
+      cuisine: r.cuisine,
+      untrusted_description: sanitizeUntrustedDescription(r.description),
+      rating: r.rating,
+      open_hours: r.openHours,
+      is_open: r.isOpen,
+      price_band: r.priceBand,
+      matching_dish_count: matchedDishes.length,
+      top_dishes: matchedDishes.slice(0, 3).map((d) => ({
+        dish_id: d.id,
+        name: d.name,
+        veg_type: d.vegType,
+        jain_friendly: d.jainFriendly,
+        spice_level: d.spiceLevel,
+        allergens: d.allergens,
+        price: d.price,
+        prep_minutes: d.prepMinutes,
+        rating: d.rating,
+      })),
+    });
+  }
+
+  const limit = Math.min(Math.max(input.limit ?? 10, 1), 30);
+  const offset = Math.max(input.cursor ?? 0, 0);
+  const page = items.slice(offset, offset + limit);
+  const nextCursor = offset + limit < items.length ? offset + limit : null;
+
+  return {
+    city: resolvedCity,
+    total_matches: items.length,
+    next_cursor: nextCursor,
+    restaurants: page,
+  };
+}
+
+/**
+ * Truly public restaurant & menu read — zero user data, zero safety_status.
+ * Safe for shared CDN edge caching (short TTL).
+ */
+export async function getPublicRestaurantMenu(restaurantId: string) {
+  const db = getDb();
+  const [restaurant] = await db
+    .select()
+    .from(restaurants)
+    .where(eq(restaurants.id, restaurantId.trim()))
+    .limit(1);
+
+  if (!restaurant) {
+    throw new AppError(
+      'RESTAURANT_NOT_FOUND',
+      `Restaurant "${restaurantId}" was not found.`,
+      404,
+    );
+  }
+
+  const rows = await db
+    .select()
+    .from(dishes)
+    .where(eq(dishes.restaurantId, restaurant.id));
+
+  return {
+    restaurant: {
+      id: restaurant.id,
+      name: restaurant.name,
+      city: restaurant.city,
+      cuisine: restaurant.cuisine,
+      untrusted_description: sanitizeUntrustedDescription(restaurant.description),
+      rating: restaurant.rating,
+      open_hours: restaurant.openHours,
+      is_open: restaurant.isOpen,
+      price_band: restaurant.priceBand,
+    },
+    menu: rows
+      .sort((a, b) => b.rating - a.rating)
+      .map((d) => ({
+        dish_id: d.id,
+        name: d.name,
+        veg_type: d.vegType,
+        jain_friendly: d.jainFriendly,
+        spice_level: d.spiceLevel,
+        allergens: d.allergens,
+        price: d.price,
+        prep_minutes: d.prepMinutes,
+        rating: d.rating,
+      })),
+  };
+}

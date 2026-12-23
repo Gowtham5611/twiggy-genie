@@ -64,7 +64,12 @@ export async function GET(request: Request) {
       cursor: parsed.data.cursor,
     });
 
-    return Response.json(result);
+    return Response.json(result, {
+      headers: {
+        'Cache-Control': 'private, no-store',
+        Vary: 'Authorization, Cookie',
+      },
+    });
   } catch (err) {
     return toErrorResponse(err);
   }
