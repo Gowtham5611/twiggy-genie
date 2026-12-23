@@ -241,6 +241,51 @@ export const messages = pgTable(
   (table) => [index('messages_conversation_idx').on(table.conversationId, table.createdAt)],
 );
 
+export const groupStatusEnum = pgEnum('group_status', ['OPEN', 'ORDERED', 'EXPIRED']);
+
+export const groupOrders = pgTable(
+  'group_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    // Store ONLY SHA-256 hash of the share link token (never raw token).
+    shareTokenHash: text('share_token_hash').notNull(),
+    organiserUserId: uuid('organiser_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    restaurantId: text('restaurant_id')
+      .notNull()
+      .references(() => restaurants.id, { onDelete: 'restrict' }),
+    title: text('title').notNull().default('Group Kitchen Ticket'),
+    status: groupStatusEnum('status').notNull().default('OPEN'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('group_orders_share_token_hash_unique').on(table.shareTokenHash),
+    index('group_orders_organiser_idx').on(table.organiserUserId),
+  ],
+);
+
+export const groupOrderItems = pgTable(
+  'group_order_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    groupOrderId: uuid('group_order_id')
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: 'cascade' }),
+    guestName: text('guest_name').notNull(),
+    guestDiet: dietEnum('guest_diet').notNull().default('nonveg'),
+    guestAllergens: text('guest_allergens').array().notNull().default([]),
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'restrict' }),
+    quantity: integer('quantity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('group_order_items_group_idx').on(table.groupOrderId)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type RestaurantRow = typeof restaurants.$inferSelect;
 export type DishRow = typeof dishes.$inferSelect;

@@ -1,0 +1,300 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Navbar } from '@/components/Navbar';
+
+interface RestOption {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+}
+
+interface OrganiserGroup {
+  id: string;
+  title: string;
+  restaurant_name: string;
+  status: string;
+  expires_at: string;
+  order_id: string | null;
+}
+
+export default function GroupOrganiserPage() {
+  const [unauth, setUnauth] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [restaurants, setRestaurants] = useState<RestOption[]>([]);
+  const [groups, setGroups] = useState<OrganiserGroup[]>([]);
+  const [restaurantId, setRestaurantId] = useState('');
+  const [title, setTitle] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createdLink, setCreatedLink] = useState<string | null>(null);
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [previewInfo, setPreviewInfo] = useState<{
+    confirmation_id: string | null;
+    requires_high_value_ack: boolean;
+    total: number;
+  } | null>(null);
+  const [orderDone, setOrderDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/groups').then(async (r) => {
+        if (r.status === 401) {
+          setUnauth(true);
+          return null;
+        }
+        return r.json();
+      }),
+      fetch('/api/restaurants?city=Bengaluru&limit=20').then((r) => r.json()),
+    ])
+      .then(([gJson, rJson]) => {
+        if (gJson?.groups) setGroups(gJson.groups);
+        const list = (rJson?.restaurants ?? []) as RestOption[];
+        setRestaurants(list);
+        if (list[0]) setRestaurantId(list[0].id);
+      })
+      .catch(() => setError('Failed to load group orders.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function onCreate(e: FormEvent) {
+    e.preventDefault();
+    if (!restaurantId) return;
+    setCreating(true);
+    setError(null);
+    setPreviewInfo(null);
+    setOrderDone(null);
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurant_id: restaurantId,
+          title: title.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not create group order.');
+      const url = `${window.location.origin}${json.share_path}`;
+      setCreatedLink(url);
+      setCreatedToken(json.share_token);
+      setGroups((prev) => [json.group, ...prev]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error creating group order.');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleCheckout(action: 'preview' | 'place', ackHighValue = false) {
+    if (!createdToken) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/groups/${encodeURIComponent(createdToken)}/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          confirmation_id: previewInfo?.confirmation_id ?? undefined,
+          acknowledge_high_value: ackHighValue,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Checkout failed.');
+      if (action === 'preview' && json.preview) {
+        setPreviewInfo({
+          confirmation_id: json.preview.confirmation_id,
+          requires_high_value_ack: json.preview.requires_high_value_ack,
+          total: json.preview.cart?.total ?? 0,
+        });
+      }
+      if (action === 'place' && json.order) {
+        setOrderDone(`Order ${json.order.id} placed (₹${json.order.total}, ${json.order.status})!`);
+        setPreviewInfo(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error during group checkout.');
+    }
+  }
+
+  async function copyLink() {
+    if (!createdLink) return;
+    try {
+      await navigator.clipboard.writeText(createdLink);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  }
+
+  return (
+    <div className="min-h-screen">
+      <Navbar />
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+          Organiser Desk · Guests Never Receive Your Token
+        </p>
+        <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
+
+        {loading ? (
+          <p className="mt-6 font-ticket text-sm text-[var(--ink-muted)]">Loading…</p>
+        ) : unauth ? (
+          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8 text-center">
+            <p className="font-display text-lg font-bold">Log in to host a group order</p>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Friends add items from an expiring share link — only you can preview and approve.
+            </p>
+            <Link
+              href="/login"
+              className="mt-4 inline-block rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Log in
+            </Link>
+          </div>
+        ) : (
+          <>
+            <form
+              onSubmit={onCreate}
+              className="ticket-stamp mt-6 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5"
+            >
+              <h2 className="font-display text-lg font-bold">Start a Shared Kitchen Ticket</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="rest" className="block text-xs font-medium text-[var(--ink-muted)]">
+                    Open Restaurant
+                  </label>
+                  <select
+                    id="rest"
+                    value={restaurantId}
+                    onChange={(e) => setRestaurantId(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                  >
+                    {restaurants.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.cuisine})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="title" className="block text-xs font-medium text-[var(--ink-muted)]">
+                    Title (optional)
+                  </label>
+                  <input
+                    id="title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Friday Team Lunch"
+                    className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={creating}
+                className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)] disabled:opacity-50"
+              >
+                {creating ? 'Creating…' : 'Create Expiring Share Link (2h)'}
+              </button>
+            </form>
+
+            {error && (
+              <div className="mt-4 rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-2.5 text-sm text-[var(--chilli)]">
+                {error}
+              </div>
+            )}
+
+            {createdLink && (
+              <section className="mt-6 rounded-xl border border-[var(--leaf)]/50 bg-[var(--leaf)]/5 p-5 font-ticket text-sm">
+                <p className="text-xs font-bold uppercase text-[var(--leaf)]">
+                  Share this link with friends (stored hashed in DB)
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <code className="break-all rounded bg-[var(--paper-elevated)] px-2.5 py-1.5 text-xs">
+                    {createdLink}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copyLink()}
+                    className="rounded bg-[var(--leaf)] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    {copied ? 'Copied!' : 'Copy link'}
+                  </button>
+                  <Link
+                    href={`/group/${createdToken}`}
+                    className="rounded border border-[var(--border)] bg-[var(--paper-elevated)] px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Open guest view →
+                  </Link>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed border-[var(--border)] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckout('preview', false)}
+                    className="rounded bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--paper)]"
+                  >
+                    Preview Group Order
+                  </button>
+                  {previewInfo?.requires_high_value_ack && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckout('preview', true)}
+                      className="rounded bg-[var(--turmeric)] px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Acknowledge &gt;₹2,000 (₹{previewInfo.total})
+                    </button>
+                  )}
+                  {previewInfo?.confirmation_id && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckout('place')}
+                      className="rounded bg-[var(--leaf)] px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Stamp &amp; Place Order (₹{previewInfo.total})
+                    </button>
+                  )}
+                </div>
+
+                {orderDone && (
+                  <p className="mt-3 text-xs font-bold text-[var(--leaf)]">
+                    ✓ {orderDone}{' '}
+                    <Link href="/orders" className="underline">
+                      Track live →
+                    </Link>
+                  </p>
+                )}
+              </section>
+            )}
+
+            <section className="mt-8">
+              <h2 className="font-display text-xl font-bold">Recent Group Orders ({groups.length})</h2>
+              {groups.length === 0 ? (
+                <p className="mt-2 text-sm text-[var(--ink-muted)]">No group orders created yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-2 font-ticket text-xs">
+                  {groups.map((g) => (
+                    <li
+                      key={g.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] px-4 py-3"
+                    >
+                      <div>
+                        <p className="font-bold">{g.title}</p>
+                        <p className="text-[var(--ink-muted)]">{g.restaurant_name}</p>
+                      </div>
+                      <span className="rounded bg-[var(--paper)] px-2 py-0.5 uppercase">
+                        {g.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

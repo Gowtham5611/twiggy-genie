@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/genie', label: 'Genie' },
   { href: '/explore', label: 'Explore' },
+  { href: '/group', label: 'Group' },
   { href: '/orders', label: 'Orders' },
   { href: '/connect', label: 'Connect' },
   { href: '/evals', label: 'Evals' },
