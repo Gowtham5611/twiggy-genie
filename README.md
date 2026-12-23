@@ -220,13 +220,14 @@ Visit [`/signup`](https://twiggy-genie-theta-swart.vercel.app/signup) (or `POST 
 | `POST` | `/api/eval/token` | Public | Creates fresh eval user & returns `{ token }` (no rate limit) |
 | `POST` | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | Public / Auth | Session auth (`HttpOnly` cookie or Bearer; rate-limited on login/signup) |
 | `GET/PATCH` | `/api/auth/me` | Cookie / Bearer | Read or update authenticated user profile |
-| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | Catalog search, filters, ETA, safety annotations, sanitized descriptions |
-| `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | Cart operations; mutations void pending confirmations |
-| `GET/POST` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | Order lifecycle, >₹2,000 gate, atomic single-use confirmation tx, cancel rules |
-| `GET` | `/api/orders/[id]/stream` | Cookie / Bearer | Live Server-Sent Events (SSE) order-status push |
-| `GET` | `/api/orders/usual` | Cookie / Bearer | Past-order suggestions re-checked live against current safety rules |
-| `POST` | `/api/chat`, `/api/chat/approve` | Cookie / Bearer | Streaming NDJSON Genie agent wired to `/mcp` + code approval gate |
-| `GET` | `/api/evals` | Public | Serves unedited v1 baseline and v2 latest eval reports |
+| `GET` | `/api/catalog/restaurants`, `/api/catalog/restaurants/[id]` | Public (no auth/cookie read) | Edge-cached (`public, s-maxage=60, stale-while-revalidate=300`); zero user/safety fields |
+| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | Personalised safety/ETA/ranking; strictly `private, no-store` |
+| `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | Cart operations (`private, no-store`); mutations void pending confirmations |
+| `GET/POST` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | Order lifecycle, >₹2,000 gate, atomic single-use confirmation tx, cancel rules (`private, no-store`) |
+| `GET` | `/api/orders/[id]/stream` | Cookie / Bearer | Live Server-Sent Events (SSE) order-status push (`private, no-store`) |
+| `GET` | `/api/orders/usual` | Cookie / Bearer | Past-order suggestions re-checked live against current safety rules (`private, no-store`) |
+| `POST` | `/api/chat`, `/api/chat/approve` | Cookie / Bearer | Streaming NDJSON Genie agent wired to `/mcp` + code approval gate (`private, no-store`) |
+| `GET` | `/api/evals` | Public | Serves unedited v1 baseline and v2 latest eval reports (`public, s-maxage=300, stale-while-revalidate=600`) |
 | `POST/GET` | `/api/groups`, `/api/groups/[token]`, `/api/groups/[token]/items`, `/api/groups/[token]/checkout` | Organiser / Public Guest | Shared expiring group orders; per-guest safety; organiser conflict warning & ack |
 | `POST/GET/DELETE` | `/mcp` | Bearer | Stateless Streamable HTTP MCP server (8 typed tools, 401 without valid token, no rate limit) |
 
@@ -371,6 +372,20 @@ Each stage ramped 5s → held 15s → ramped down 5s (`sleep(1)`), abort thresho
 *\*Note: The very first Stage 2 attempt hit a single TCP read timeout (`wsarecv`) in `setup()` before 0 iterations ran; re-probed `/api/health` (`44 ms`) and retried cleanly with `0.00%` errors.*
 
 **Free-tier quota impact:** `31,880` total commerce requests (~`3.2%` of Vercel Hobby's 1M monthly invocations) and `160.7 MB` received (~`3.2%` of Neon Free's 5 GB monthly egress). Throughput peaked at `458.2 req/s` (`500 VUs`) and dipped to `328.1 req/s` at `1,000 VUs` due to queuing on uncached serverless/Postgres reads — adding short edge caching / ISR on public catalog reads would be the first optimization.
+
+### Public Edge Cache — Before vs After (`200` and `1,000` VUs)
+Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/catalog/restaurants`, `GET /api/catalog/restaurants/[id]` with `public, s-maxage=60, stale-while-revalidate=300`; verified `X-Vercel-Cache: HIT`, `Age: 56`). Every personalised endpoint (`/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, `/api/health`, `/mcp`) remains strictly `Cache-Control: private, no-store` (verified by [cache-isolation.test.ts](./tests/integration/cache-isolation.test.ts)).
+
+| VUs | Metric | Before (`k6-commerce.js`, uncached DB reads) | After (`k6-public-catalog.js`, edge-cached) | Change |
+|---:|---|---:|---:|---:|
+| **200** | avg / med | `217.74 ms` / `164.26 ms` | **`92.42 ms` / `64.42 ms`** | `−57.6%` / `−60.8%` |
+| **200** | **p95** / max | `435.59 ms` / `6.79 s` | **`200.87 ms` / `1.29 s`** | **`−53.9%`** / `−81.0%` |
+| **200** | completed iters / errors | `2,477` / `0.00%` | **`3,433` / `0.00%`** | `+38.6%` |
+| **1,000** | avg / **p95** | `1.51 s` / `4.91 s` | **`1.29 s` / `3.81 s`** | `−14.6%` / **`−22.4%`** |
+| **1,000** | throughput / iters | `328.1 req/s` / `3,302` | **`350.7 req/s` / `5,234`** | `+6.9%` / `+58.5%` |
+| **1,000** | interrupted / errors | `101` / `0.00%` | **`52` / `0.00%`** | `−48.5%` |
+
+*Honest note:* At `1,000` VUs, `p95` (`3.81 s`) still exceeded the `2 s` threshold because **both** runs plateaued at `1.7 MB/s` download bandwidth (`max = 23–24 s`) from a single local Windows `k6` client link, even while warm edge requests returned `X-Vercel-Cache: HIT` (`min = 38.84 ms`). Running `k6` from a cloud generator near `sin1`/`bom1` is needed to isolate true server-only `1,000`-VU limits. Kept because `200`-VU p95 dropped `53.9%`, `1,000`-VU p95 dropped `22.4%`, completed iterations jumped `58.5%`, and cross-user isolation is test-proven.
 
 ### Small-Scale LLM Chat Smoke Test (`load/k6-llm.js` — 2 VUs, 2 iterations total)
 - `http_reqs`: `4` (`0.00%` failed), `checks`: `2/2` (`100%` returned `200` or graceful `429/503`)

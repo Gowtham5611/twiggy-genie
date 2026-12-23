@@ -153,9 +153,15 @@ Eval users supply only a `city`, mapped to the arithmetic mean coordinates of it
 - Intentionally **not** applied to `/mcp`, `/api/eval/token`, or `/api/health` so automated graders are never blocked.
 - **Explicit limitation:** State lives in process memory, so limits are **per warm serverless instance**, not globally shared across Vercel instances. Under distributed multi-instance traffic, effective limits multiply by active instance count.
 
+### Edge Caching Separation (Safe by URL, Never by Cookie)
+- Because Vercel's CDN excludes `Cookie` from cache keys by default (and refuses to cache `Vary: Cookie`), dual-mode personalised routes (`GET /api/restaurants`, `GET /api/restaurants/[id]`) **cannot** safely use `s-maxage`.
+- **Truly public, edge-cached (`Cache-Control: public, s-maxage=60, stale-while-revalidate=300`):** `GET /api/catalog/restaurants` and `GET /api/catalog/restaurants/[id]` never read `Authorization` or `Cookie` and return zero user/safety fields. `GET /api/evals` uses `s-maxage=300, stale-while-revalidate=600`.
+- **Personalised / private / live (`Cache-Control: private, no-store`):** enforced both in route handlers and via `next.config.ts` `headers()` for `/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, `/api/health`, and `/mcp`. Cart, `preview_order`, and `place_order` always query live Postgres.
+- Verified by `tests/integration/cache-isolation.test.ts` (two users with different allergies on `R007`) and live Vercel header probes (`X-Vercel-Cache: HIT` on `/api/catalog/*` and `/api/evals`, `MISS` + `private, no-store` on `/api/restaurants/R001`, `/api/cart`, `/api/health`).
+
 ### k6 Load-Test Observations (23 December 2026)
-- `50` / `200` / `500` VUs against live Vercel `sin1` + Neon Free achieved **`0.00%` HTTP errors** (`p95`: `404.04 ms` → `435.59 ms` → `1.39 s`, peak `458.2 req/s`).
-- At **`1,000` VUs**, HTTP error rate stayed `0.00%` (`0/10,046`), **but `p95` rose to `4.91 s` (crossing the `2 s` threshold)** and throughput dropped to `328.1 req/s` (`101` interrupted iterations on ramp-down), indicating queuing on uncached serverless/Postgres reads.
+- `50` / `200` / `500` VUs on uncached `load/k6-commerce.js` achieved **`0.00%` HTTP errors** (`p95`: `404.04 ms` → `435.59 ms` → `1.39 s`, peak `458.2 req/s`).
+- With edge-cached `load/k6-public-catalog.js`: `200` VU `p95` dropped **`435.59 ms` → `200.87 ms`** (`−53.9%`, `0.00%` errors); `1,000` VU `p95` dropped **`4.91 s` → `3.81 s`** (`−22.4%`, completed iterations `3,302` → `5,234`, `0.00%` errors). Both `1,000`-VU runs saturated at `1.7 MB/s` from the single local `k6` client link.
 
 ---
 

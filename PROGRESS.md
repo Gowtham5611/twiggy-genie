@@ -58,6 +58,7 @@ Workspace: `C:\Projects\AJ`
   - Ran **15 fresh external MCP tasks** (`scripts/test-mcp-15-hidden.ts`) live on `https://twiggy-genie-theta-swart.vercel.app/mcp`: **15/15 PASSED** (`22s`).
   - Ran `k6 v2.4.0` commerce load tests (`load/k6-commerce.js`, zero LLM calls) at 50 / 200 / 500 / 1,000 VUs + small-scale LLM smoke test (`load/k6-llm.js`, 2 VUs, 2 iters): `0.00%` HTTP errors across all stages; `p95` `404 ms` → `436 ms` → `1.39 s` → `4.91 s` (crossed `2 s` threshold at 1,000 VUs; `101` interrupted on ramp-down).
   - Finalized `README.md`, `ARCHITECTURE.md` (14 tables, explicit per-instance rate-limit note), `AI_USAGE.md`, and `PROGRESS.md`.
+  - Added safe URL-separated edge caching (`/api/catalog/restaurants`, `/api/catalog/restaurants/[id]` with `public, s-maxage=60, stale-while-revalidate=300`, `/api/evals` with `s-maxage=300`; all personalised/auth/cart/order/chat/group/mcp routes pinned `private, no-store` via route handlers + `next.config.ts`). Verified cross-user allergy isolation (`tests/integration/cache-isolation.test.ts`), live `X-Vercel-Cache: HIT`, and `k6` before/after (`200` VU p95 `435.59 ms` → `200.87 ms`; `1,000` VU p95 `4.91 s` → `3.81 s`, both `0.00%` errors).
 
 ## Next (Ready for Manual Submission)
 - User reviews final checklist, incognito check on live URL, and submits manually before Sunday 27 December 2026, 11:59 PM IST. Nothing submitted automatically.
