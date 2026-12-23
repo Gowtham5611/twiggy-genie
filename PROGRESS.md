@@ -18,11 +18,15 @@ Workspace: `C:\Projects\AJ`
   - Scaffolded Next.js 16.5.3 (App Router, Turbopack, strict TypeScript), Tailwind v4, Vitest, Drizzle ORM + Neon serverless.
   - Migrated all 12 tables (`src/db/migrations/0000_cold_puma.sql`) and ran idempotent seed twice (`restaurants=120, dishes=3000`).
   - Built auth service (`bcryptjs` rejecting >72 UTF-8 bytes, SHA-256 token hashes, token expiry & revocation), `GET /api/health`, `POST /api/eval/token`, `/api/auth/{signup,login,logout,me}`, minimal Kitchen Pass landing page, and `AI_USAGE.md`.
-  - Verified: `tsc --noEmit` (0 errors), `vitest run` (12/12 passed), `next build` (passed), live local smoke test (8/8 checks passed).
+  - Verified live on Vercel (`https://twiggy-genie-theta-swart.vercel.app`). Pinned Vercel region to `sin1` (`vercel.json`) — `/api/health` DB latency dropped from `2007 ms` (cold) / `968 ms` (warm cross-region) to **`92 ms`** (`bom1::sin1`). Live `POST /api/eval/token` returned `201`.
+- **Phase 2 (Dec 23 PM):**
+  - Wrote `tests/unit/safety.test.ts` FIRST (confirmed TDD red step), then implemented `src/services/safety.ts` (`18/18` passed, incl. full 3,000-dish sweep, `Bhel Puri` missing `gluten`, `Chicken Kathi Roll` egg exclusion for veg/jain, closed restaurants, 8 injected descriptions + novel synthetic payloads).
+  - Verified `drizzle-orm/neon-http` throws `"No transactions support in neon-http driver"`; added `withTransaction()` using `@neondatabase/serverless` `Pool` (Node 24 native WebSocket) in `src/db/index.ts`.
+  - Built `src/lib/ranking.ts`, `src/services/{catalog,cart,order,restrictions}.service.ts`, and 10 thin REST API routes (`/api/restaurants*`, `/api/cart*`, `/api/orders*`).
+  - Verified `tsc --noEmit` (0 errors), `vitest run` (`39/39` passed: 35 unit + 4 live Neon integration/concurrency trap tests proving 2 simultaneous `place_order` calls create exactly 1 order), and `next build` (18 routes compiled).
 
 ## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 23 (AM — Remaining): Connect & deploy `twiggy-genie` on Vercel, verify live `GET /api/health` and `POST /api/eval/token` via `curl`.
-- Dec 23 (PM) / Dec 24 (AM — Phase 2): `safety` module (tests FIRST), commerce services, cart, `preview_order`, `place_order`, timestamp simulator, REST API, trap tests.
+- Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
 - Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
 - Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback), streaming chat, sticky session restrictions, Kitchen Pass ticket UI, first eval run.
 - Dec 26 (Phase 5): Remaining pages & polish; bonus only after all mandatory checks pass (Hinglish → voice → "your usual" → group orders).

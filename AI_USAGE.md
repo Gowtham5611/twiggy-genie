@@ -13,6 +13,12 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
 - **2026-12-23 (Phase 1 — Foundation & Day-1 Deploy):**
   - Ran live tool-call tests against Gemini (`gemini-3.5-flash-lite` passed `200 OK`; `gemini-3.8-flash` hit transient `503`) and Groq (`openai/gpt-oss-120b` passed `200 OK`), and verified Neon PostgreSQL 18.7 connection.
   - Scaffolded Next.js 16 (App Router, strict TypeScript), Drizzle ORM schema & migrations, idempotent dataset seed (`R001`–`R120`, `D0001`–`D3000`), auth (`bcryptjs` rejecting >72 UTF-8 bytes, SHA-256 token hashes), `GET /api/health`, `POST /api/eval/token`, and Phase 1 tests.
+  - Pinned Vercel region to `sin1` (`vercel.json`); verified live `/api/health` latency dropped to `92 ms` and `POST /api/eval/token` returned `201`.
+- **2026-12-23 (Phase 2 — Safety, Commerce Services, Atomic Orders & REST API):**
+  - Wrote `tests/unit/safety.test.ts` before implementing `src/services/safety.ts` (TDD red → green).
+  - Verified `neon-http` lacks interactive transactions and added `withTransaction()` via `@neondatabase/serverless` `Pool`.
+  - Built `ranking.ts`, `catalog.service.ts`, `cart.service.ts`, `order.service.ts`, `restrictions.service.ts`, and all Phase 2 REST endpoints.
+  - Passed 35 unit tests + 4 live Neon integration/concurrency trap tests (`39/39`).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.

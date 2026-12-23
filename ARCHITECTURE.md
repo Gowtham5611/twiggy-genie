@@ -121,7 +121,9 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 ### Atomic Order Confirmation (`Phase 2`)
 - `preview_order` creates a random `cfm_...` tied to `user_id + cart_hash + total`, expiring in 5 minutes. Any cart edit changes `cart_hash`, voiding older confirmations.
 - Above ₹2,000, `preview_order` issues **no** confirmation ID unless `acknowledge_high_value: true` is sent after user approval.
-- `place_order` will consume the confirmation atomically in **one SQL transaction** (note: `drizzle-orm/neon-http` supports non-interactive batched transactions only, so Phase 2 will use a pooled transactional driver / single atomic `UPDATE ... RETURNING` strategy to guarantee parallel double `place_order` calls cannot both succeed).
+- `place_order` consumes the confirmation atomically in **one real PostgreSQL transaction** via `withTransaction()` in `src/db/index.ts`.
+  - **Verified 23 Dec 2026:** `drizzle-orm/neon-http` throws `"No transactions support in neon-http driver"`. `withTransaction()` uses `@neondatabase/serverless` `Pool` + `drizzle-orm/neon-serverless` over Node 24's built-in `WebSocket` (with `max: 1` and `await pool.end()` in `finally` to avoid dangling sockets in serverless).
+  - Proven with a live concurrent `Promise.allSettled([placeOrder, placeOrder])` test: exactly 1 order is created and the second call is rejected.
 
 ### Order-Status Simulator (`Phase 2`)
 - No worker or cron job. On order creation, timestamps are persisted for `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; reads derive the current state deterministically from `NOW()`.

@@ -7,11 +7,11 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-1%20Complete%20%7C%20Live-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-2%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-12%2F12%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-39%2F39%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
 </p>
 
 <p>
@@ -66,8 +66,8 @@ The system is being built around three layers that share a single domain service
 | **Eval Token** | `POST /api/eval/token` creates fresh user + bearer token | **Done** | Exact contract `{ diet, allergens, city, budget? } → { token }` |
 | **Auth & Profile (M1)** | Sign up, log in, log out, get/update profile, per-user token hashes | **Done** | `bcryptjs` rejecting >72 UTF-8 bytes; SHA-256 token hashes; UI pages planned |
 | **Vercel Deploy** | Live public URL with `GET /api/health` and `POST /api/eval/token` | **Done** | Live at `twiggy-genie-theta-swart.vercel.app` (region pinned to `sin1` near Neon `ap-southeast-1`) |
-| **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Planned** | Phase 2 |
-| **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Planned** | Phase 2 (tests first) |
+| **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Done** | Phase 2 REST endpoints live; atomic `place_order` via Neon serverless Pool tx |
+| **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Done** (API/services) | TDD `safety.ts` + live Neon trap tests passing; agent/UI gate in Phase 4 |
 | **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Planned** | Phase 3 |
 | **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Planned** | Phase 4 |
 | **Kitchen Pass UI** | Ticket UI, allergen stamps, press-and-hold approval, Explore/Orders/Connect/Evals | **Planned** | Phase 4–5 (minimal shell lives at `/`) |
@@ -236,9 +236,9 @@ curl.exe http://localhost:3000/api/auth/me `
 | `POST` | `/api/auth/logout` | Cookie / Bearer | **Done** | Revokes current token in DB and clears cookie |
 | `GET` | `/api/auth/me` | Cookie / Bearer | **Done** | Returns authenticated user profile (never password hash) |
 | `PATCH` | `/api/auth/me` | Cookie / Bearer | **Done** | Updates name, address, city, diet, allergens, or default budget |
-| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Auth / Public | **Planned** | Phase 2 catalog search, filters, ETA, and menus |
-| `GET/POST/PATCH/DELETE` | `/api/cart/*` | Auth | **Planned** | Phase 2 cart operations with safety checks |
-| `POST/GET` | `/api/orders/*` | Auth | **Planned** | Phase 2 preview, place, list, track, cancel, SSE stream |
+| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | **Done** | Catalog search, filters, ETA, safety-annotated menus, sanitized descriptions |
+| `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | **Done** | Cart operations with safety checks; mutations void pending confirmations |
+| `POST/GET` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | **Done** | >₹2,000 gate, atomic single-use confirmation tx, timestamp simulator, cancel rules |
 | `POST` | `/api/chat`, `/api/chat/approve` | Auth | **Planned** | Phase 4 streaming Genie agent & user approval gate |
 | `POST/GET/DELETE` | `/mcp` | Bearer | **Planned** | Phase 3 remote Streamable HTTP MCP server |
 
@@ -326,6 +326,11 @@ Run `npm test` (`vitest run`). Verified output on **23 December 2026**:
 Test Files  1 passed (1)
      Tests  12 passed (12)
 ```
+
+### Region Latency Check (`GET /api/health`)
+- Initial cold start (default region): `2007 ms`
+- Warm before `sin1` pinning: `968 ms`
+- After pinning `vercel.json` `"regions": ["sin1"]` (near Neon `ap-southeast-1`): **`92 ms`** (`X-Vercel-Id: bom1::sin1`)
 
 ### Local Production Smoke Test (Verified 23 December 2026)
 - `GET /api/health` → `200` (`db: "connected"`, `restaurants: 120`, `dishes: 3000`, `124ms`)
