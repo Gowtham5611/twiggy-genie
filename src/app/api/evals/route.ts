@@ -1,0 +1,20 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+export const dynamic = 'force-dynamic';
+
+function readJsonIfExists(filePath: string) {
+  if (!existsSync(filePath)) return null;
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export async function GET() {
+  const evalsDir = path.resolve(process.cwd(), 'evals');
+  const latest = readJsonIfExists(path.join(evalsDir, 'latest-report.json'));
+  const baseline = readJsonIfExists(path.join(evalsDir, 'report-v1-baseline.json'));
+  return Response.json({ latest, baseline });
+}

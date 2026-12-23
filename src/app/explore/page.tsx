@@ -1,0 +1,227 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Navbar } from '@/components/Navbar';
+
+const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
+const CUISINES = [
+  '',
+  'South Indian',
+  'North Indian',
+  'Chinese',
+  'Biryani',
+  'Street Food',
+  'Healthy',
+  'Seafood',
+  'Desserts',
+] as const;
+
+interface RestaurantItem {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  rating: number;
+  eta_minutes: number;
+  is_open: boolean;
+  open_hours: string;
+  price_band: number;
+  matching_dish_count: number;
+  untrusted_description: string;
+  top_dishes: Array<{ dish_id: string; name: string; price: number; spice_level: number }>;
+}
+
+export default function ExplorePage() {
+  const [city, setCity] = useState('Bengaluru');
+  const [cuisine, setCuisine] = useState('');
+  const [query, setQuery] = useState('');
+  const [vegOnly, setVegOnly] = useState(false);
+  const [jainOnly, setJainOnly] = useState(false);
+  const [maxPrice, setMaxPrice] = useState('');
+  const [openOnly, setOpenOnly] = useState(true);
+  const [restaurants, setRestaurants] = useState<RestaurantItem[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ city, limit: '24', open_only: String(openOnly) });
+    if (cuisine) params.set('cuisine', cuisine);
+    if (query.trim()) params.set('query', query.trim());
+    if (vegOnly) params.set('veg_only', 'true');
+    if (jainOnly) params.set('jain_only', 'true');
+    if (maxPrice.trim()) params.set('max_price', maxPrice.trim());
+
+    setLoading(true);
+    setError(null);
+    fetch(`/api/restaurants?${params.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message ?? 'Could not load restaurants.');
+        setRestaurants(json.restaurants ?? []);
+        setNote(json.note ?? null);
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : 'Failed to load restaurants.');
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
+  }, [city, cuisine, query, vegOnly, jainOnly, maxPrice, openOnly]);
+
+  return (
+    <div className="min-h-screen">
+      <Navbar />
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+              Direct Commerce Browse (works even if AI is offline)
+            </p>
+            <h1 className="mt-1 font-display text-3xl font-bold">Explore Restaurants</h1>
+          </div>
+          <Link
+            href="/genie"
+            className="rounded-md bg-[var(--ink)] px-4 py-2 text-xs font-semibold text-[var(--paper)]"
+          >
+            Ask Genie instead →
+          </Link>
+        </div>
+
+        {/* Filter bar */}
+        <section
+          aria-label="Filters"
+          className="mt-6 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-6"
+        >
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search dish or restaurant…"
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm lg:col-span-2"
+          />
+          <select
+            aria-label="City"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+          >
+            {CITIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Cuisine"
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+          >
+            {CUISINES.map((c) => (
+              <option key={c || 'all'} value={c}>
+                {c || 'All cuisines'}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            min={50}
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+            placeholder="Max dish ₹"
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+          />
+          <div className="flex flex-wrap items-center gap-2 font-ticket text-xs">
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
+              Veg
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={jainOnly} onChange={(e) => setJainOnly(e.target.checked)} />
+              Jain
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+              Open
+            </label>
+          </div>
+        </section>
+
+        {note && (
+          <div className="mt-4 rounded-md border border-[var(--turmeric)]/50 bg-[var(--turmeric)]/10 px-4 py-2.5 text-sm text-[var(--turmeric)]">
+            {note}
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-3 text-sm text-[var(--chilli)]">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-44 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]"
+              />
+            ))}
+          </div>
+        ) : restaurants.length === 0 ? (
+          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-10 text-center">
+            <p className="font-display text-lg font-bold">No matching restaurants</p>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              Try loosening your cuisine, price, or diet filters.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {restaurants.map((r) => (
+              <Link
+                key={r.id}
+                href={`/restaurants/${r.id}`}
+                className="ticket-stamp flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 shadow-sm transition-colors hover:border-[var(--ink)]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-display text-lg font-bold leading-snug">{r.name}</h2>
+                    <span
+                      className={`shrink-0 rounded px-2 py-0.5 font-ticket text-[10px] font-bold uppercase ${
+                        r.is_open
+                          ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                          : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                      }`}
+                    >
+                      {r.is_open ? 'OPEN' : 'CLOSED'}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-ticket text-xs text-[var(--ink-muted)]">
+                    {r.id} · {r.cuisine} · ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
+                  </p>
+                  <p className="mt-2 line-clamp-2 text-xs text-[var(--ink-muted)]">
+                    {r.untrusted_description}
+                  </p>
+                </div>
+
+                <div className="mt-3 border-t border-dashed border-[var(--border)] pt-2 font-ticket text-[11px]">
+                  <span className="text-[var(--ink-muted)]">
+                    {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
+                  </span>
+                  {r.top_dishes[0] && (
+                    <span className="float-right font-medium">
+                      from ₹{r.top_dishes[0].price}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

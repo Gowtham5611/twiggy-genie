@@ -4,11 +4,11 @@
   --paper: #f7f1e5;
   --paper-elevated: #fffaf0;
   --ink: #1b1917;
-  --ink-muted: #5c554c;
+  --ink-muted: #524b42;
   --border: #d8cebe;
-  --chilli: #c83226;
-  --turmeric: #d98a16;
-  --leaf: #236b42;
+  --chilli: #b8291e;
+  --turmeric: #a66509;
+  --leaf: #1e5e39;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,8 +16,11 @@
     --paper: #171412;
     --paper-elevated: #221d1a;
     --ink: #f5efe4;
-    --ink-muted: #b7ad9f;
+    --ink-muted: #bfb5a7;
     --border: #3a322c;
+    --chilli: #f06d63;
+    --turmeric: #f0b34f;
+    --leaf: #63c18c;
   }
 }
 
@@ -33,4 +36,34 @@ body {
 
 .font-display {
   font-family: var(--font-display), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.ticket-stamp {
+  border-style: dashed;
+}
+
+@keyframes ticketPrint {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-ticket-print {
+  animation: ticketPrint 220ms ease-out both;
 }
