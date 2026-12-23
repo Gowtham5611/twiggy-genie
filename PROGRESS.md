@@ -13,9 +13,15 @@ Workspace: `C:\Projects\AJ`
 - Updated LLM defaults to current models: `GEMINI_MODEL="gemini-3.5-flash-lite"` (verified live `200 OK`; `gemini-3.8-flash` hit transient `503`) and `GROQ_MODEL="openai/gpt-oss-120b"` (verified live `200 OK`); removed stale rate-limit claims and deprecated model references.
 - Verified `.env.example` has `AUTH_SECRET=""` (no real value); `.env.local` has a distinct generated `AUTH_SECRET`.
 - Live provider & DB verification passed (23 Dec 2026): Neon PostgreSQL 18.7 (`neondb`), Gemini `gemini-3.5-flash-lite` tool call (1568ms), Groq `openai/gpt-oss-120b` tool call (0.061s model time).
+- **Phase 1 (Dec 23 AM):**
+  - Initial commit `bf3cfd0` pushed to `https://github.com/Gowtham5611/twiggy-genie`.
+  - Scaffolded Next.js 16.5.3 (App Router, Turbopack, strict TypeScript), Tailwind v4, Vitest, Drizzle ORM + Neon serverless.
+  - Migrated all 12 tables (`src/db/migrations/0000_cold_puma.sql`) and ran idempotent seed twice (`restaurants=120, dishes=3000`).
+  - Built auth service (`bcryptjs` rejecting >72 UTF-8 bytes, SHA-256 token hashes, token expiry & revocation), `GET /api/health`, `POST /api/eval/token`, `/api/auth/{signup,login,logout,me}`, minimal Kitchen Pass landing page, and `AI_USAGE.md`.
+  - Verified: `tsc --noEmit` (0 errors), `vitest run` (12/12 passed), `next build` (passed), live local smoke test (8/8 checks passed).
 
 ## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 23 (AM — Phase 1): Initial commit & push, Next.js strict TS scaffold, Drizzle schema + Neon migration + seed (`R001`–`R120`, `D0001`–`D3000`), auth (`bcryptjs`, reject >72 UTF-8 bytes), `GET /api/health`, `POST /api/eval/token`, `AI_USAGE.md`, first Vercel deploy.
+- Dec 23 (AM — Remaining): Connect & deploy `twiggy-genie` on Vercel, verify live `GET /api/health` and `POST /api/eval/token` via `curl`.
 - Dec 23 (PM) / Dec 24 (AM — Phase 2): `safety` module (tests FIRST), commerce services, cart, `preview_order`, `place_order`, timestamp simulator, REST API, trap tests.
 - Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
 - Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback), streaming chat, sticky session restrictions, Kitchen Pass ticket UI, first eval run.

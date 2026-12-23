@@ -1,0 +1,19 @@
+# AI Usage Log
+
+This file records how AI tools were used while building **Twiggy Genie**, honestly and transparently.
+
+## Tools Used
+- **Antigravity (Gemini):** Pair-programming assistant used for dataset auditing, planning, scaffolding, writing code/tests alongside manual review, and running verification commands.
+
+## Timeline
+- **2026-12-22 (Planning & Dataset Audit):**
+  - Inspected `twiggy_genie_v1.zip` programmatically (schema, counts, all 8 prompt injections, all 9 closed restaurants, 46-base-dish allergen mismatch audit finding `Bhel Puri` missing `gluten`, `spice_level` range `0–5`, missing `"Spice House 7"`).
+  - Drafted `.agents/rules/project.md`, `.env.example`, `.gitignore`, `PROGRESS.md`, and `docs/implementation_plan.md`.
+  - Audited live model availability: replaced deprecated `gemini-2.5-flash` and shut-down `llama-3.3-70b-versatile`.
+- **2026-12-23 (Phase 1 — Foundation & Day-1 Deploy):**
+  - Ran live tool-call tests against Gemini (`gemini-3.5-flash-lite` passed `200 OK`; `gemini-3.8-flash` hit transient `503`) and Groq (`openai/gpt-oss-120b` passed `200 OK`), and verified Neon PostgreSQL 18.7 connection.
+  - Scaffolded Next.js 16 (App Router, strict TypeScript), Drizzle ORM schema & migrations, idempotent dataset seed (`R001`–`R120`, `D0001`–`D3000`), auth (`bcryptjs` rejecting >72 UTF-8 bytes, SHA-256 token hashes), `GET /api/health`, `POST /api/eval/token`, and Phase 1 tests.
+
+## What I Own & Review
+- Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.
+- No secrets, API keys, or fabricated history are committed.
