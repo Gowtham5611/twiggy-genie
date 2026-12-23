@@ -8,6 +8,13 @@
       "when": 1798001453201,
       "tag": "0000_cold_puma",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798014864097,
+      "tag": "0001_pretty_centennial",
+      "breakpoints": true
     }
   ]
 }

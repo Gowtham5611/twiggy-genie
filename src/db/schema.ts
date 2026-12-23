@@ -219,6 +219,10 @@ export const conversationRestrictions = pgTable('conversation_restrictions', {
   overrideDiet: dietEnum('override_diet'),
   maxBudget: integer('max_budget'),
   approvedConfirmationId: text('approved_confirmation_id'),
+  pendingConfirmationId: text('pending_confirmation_id'),
+  pendingCartHash: text('pending_cart_hash'),
+  pendingRequiresHighValueAck: boolean('pending_requires_high_value_ack').notNull().default(false),
+  pendingTotal: integer('pending_total'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

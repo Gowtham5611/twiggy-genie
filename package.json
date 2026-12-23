@@ -15,11 +15,16 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed.ts",
-    "test:mcp": "tsx scripts/test-mcp-e2e.ts"
+    "test:mcp": "tsx scripts/test-mcp-e2e.ts",
+    "test:genie": "tsx scripts/test-genie-live.ts",
+    "evals": "tsx evals/run-evals.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/groq": "^4.0.101",
     "@modelcontextprotocol/server": "^2.6.0",
     "@neondatabase/serverless": "^1.2.2",
+    "ai": "^7.1.18",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "mcp-handler": "^2.6.0",
