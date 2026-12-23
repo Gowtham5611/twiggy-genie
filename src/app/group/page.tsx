@@ -35,6 +35,11 @@ export default function GroupOrganiserPage() {
     requires_high_value_ack: boolean;
     total: number;
   } | null>(null);
+  const [conflictWarning, setConflictWarning] = useState<{
+    message: string;
+    conflicts: Array<{ guest_name: string; dish_name: string; reasons: string[] }>;
+  } | null>(null);
+  const [orgConflictAcked, setOrgConflictAcked] = useState(false);
   const [orderDone, setOrderDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -89,7 +94,11 @@ export default function GroupOrganiserPage() {
     }
   }
 
-  async function handleCheckout(action: 'preview' | 'place', ackHighValue = false) {
+  async function handleCheckout(
+    action: 'preview' | 'place',
+    ackHighValue = false,
+    ackOrganiserConflict = false,
+  ) {
     if (!createdToken) return;
     setError(null);
     try {
@@ -100,10 +109,22 @@ export default function GroupOrganiserPage() {
           action,
           confirmation_id: previewInfo?.confirmation_id ?? undefined,
           acknowledge_high_value: ackHighValue,
+          acknowledge_organiser_conflict: ackOrganiserConflict,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Checkout failed.');
+      if (json.requires_organiser_conflict_ack) {
+        setConflictWarning({
+          message: json.message,
+          conflicts: json.organiser_conflicts ?? [],
+        });
+        setOrgConflictAcked(false);
+        setPreviewInfo(null);
+        return;
+      }
+      setConflictWarning(null);
+      if (ackOrganiserConflict) setOrgConflictAcked(true);
       if (action === 'preview' && json.preview) {
         setPreviewInfo({
           confirmation_id: json.preview.confirmation_id,
@@ -114,6 +135,7 @@ export default function GroupOrganiserPage() {
       if (action === 'place' && json.order) {
         setOrderDone(`Order ${json.order.id} placed (₹${json.order.total}, ${json.order.status})!`);
         setPreviewInfo(null);
+        setOrgConflictAcked(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error during group checkout.');
@@ -233,15 +255,28 @@ export default function GroupOrganiserPage() {
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed border-[var(--border)] pt-3">
                   <button
                     type="button"
-                    onClick={() => void handleCheckout('preview', false)}
+                    onClick={() => void handleCheckout('preview', false, false)}
                     className="rounded bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--paper)]"
                   >
                     Preview Group Order
                   </button>
+                  {conflictWarning && (
+                    <div className="w-full rounded border border-[var(--chilli)]/50 bg-[var(--chilli)]/10 p-3 text-xs text-[var(--chilli)]">
+                      <p className="font-bold">Organiser Safety Conflict Warning</p>
+                      <p className="mt-1">{conflictWarning.message}</p>
+                      <button
+                        type="button"
+                        onClick={() => void handleCheckout('preview', false, true)}
+                        className="mt-2 rounded bg-[var(--chilli)] px-3 py-1 font-semibold text-white"
+                      >
+                        I understand — Acknowledge &amp; Preview
+                      </button>
+                    </div>
+                  )}
                   {previewInfo?.requires_high_value_ack && (
                     <button
                       type="button"
-                      onClick={() => void handleCheckout('preview', true)}
+                      onClick={() => void handleCheckout('preview', true, orgConflictAcked)}
                       className="rounded bg-[var(--turmeric)] px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       Acknowledge &gt;₹2,000 (₹{previewInfo.total})
@@ -250,7 +285,7 @@ export default function GroupOrganiserPage() {
                   {previewInfo?.confirmation_id && (
                     <button
                       type="button"
-                      onClick={() => void handleCheckout('place')}
+                      onClick={() => void handleCheckout('place', true, orgConflictAcked)}
                       className="rounded bg-[var(--leaf)] px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Stamp &amp; Place Order (₹{previewInfo.total})

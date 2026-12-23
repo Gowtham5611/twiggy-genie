@@ -151,7 +151,7 @@ async function connectUserMcpClient(mcpUrl: string, bearerToken: string): Promis
   return client;
 }
 
-function formatProviderError(err: unknown): { code: string; message: string } {
+export function formatProviderError(err: unknown): { code: string; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
   if (/429|rate limit|quota|resource_exhausted/i.test(raw)) {
     return {
@@ -568,7 +568,6 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
           // Any cart modification clears any pending preview, requiring a fresh preview_order.
           if (mcpTool.name === 'add_to_cart' && !isError) {
             cartMutated = true;
-            await clearPendingPreview(conv.id);
             await clearPendingPreview(conv.id);
             pendingPreview = null;
             if (output.cart) {

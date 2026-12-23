@@ -107,14 +107,34 @@ describe('Bonus 4: Group orders (per-guest safety, organiser-only approval, no t
       checkoutGroupOrder(otherRow, created.share_token, { action: 'preview' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-    // Organiser previews and places atomically
-    const prevRes = await checkoutGroupOrder(orgRow, created.share_token, { action: 'preview' });
+    // Organiser (veg + peanut allergy) previews WITHOUT acknowledging friend Vikram's peanut conflict -> MUST warn!
+    const conflictPreview = await checkoutGroupOrder(orgRow, created.share_token, {
+      action: 'preview',
+    });
+    expect(conflictPreview.requires_organiser_conflict_ack).toBe(true);
+    expect(conflictPreview.organiser_conflicts?.length).toBeGreaterThan(0);
+    expect(conflictPreview.preview).toBeNull();
+
+    // Organiser CANNOT place without acknowledging the conflict either
+    await expect(
+      checkoutGroupOrder(orgRow, created.share_token, {
+        action: 'place',
+        confirmation_id: 'cfm_fake',
+      }),
+    ).resolves.toMatchObject({ requires_organiser_conflict_ack: true });
+
+    // Once organiser explicitly acknowledges, preview issues cfm_ and place succeeds atomically
+    const prevRes = await checkoutGroupOrder(orgRow, created.share_token, {
+      action: 'preview',
+      acknowledge_organiser_conflict: true,
+    });
     const cfmId = prevRes.preview?.confirmation_id;
     expect(cfmId).toMatch(/^cfm_/);
 
     const placeRes = await checkoutGroupOrder(orgRow, created.share_token, {
       action: 'place',
       confirmation_id: cfmId!,
+      acknowledge_organiser_conflict: true,
     });
     expect(placeRes.order?.status).toBe('PLACED');
 

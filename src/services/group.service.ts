@@ -352,6 +352,7 @@ export async function checkoutGroupOrder(
     action: 'preview' | 'place';
     confirmation_id?: string;
     acknowledge_high_value?: boolean;
+    acknowledge_organiser_conflict?: boolean;
   },
 ) {
   const db = getDb();
@@ -390,8 +391,16 @@ export async function checkoutGroupOrder(
     throw new AppError('EMPTY_GROUP', 'No items have been added to this group order yet.', 400);
   }
 
-  // Re-verify every single item against its OWN guest profile before syncing cart.
+  // Re-verify every single item against its OWN guest profile AND collect warnings
+  // when any friend's item conflicts with the organiser's own diet or allergens.
   const combinedQty = new Map<string, number>();
+  const organiserConflicts: Array<{
+    guest_name: string;
+    dish_name: string;
+    code: string;
+    reasons: string[];
+  }> = [];
+
   for (const { item, dish } of rows) {
     const check = evaluateDishSafety(
       {
@@ -411,10 +420,43 @@ export async function checkoutGroupOrder(
         422,
       );
     }
+
+    const orgCheck = evaluateDishSafety(
+      {
+        id: dish.id,
+        name: dish.name,
+        vegType: dish.vegType,
+        jainFriendly: dish.jainFriendly,
+        allergens: dish.allergens,
+        restaurantIsOpen: restaurant.isOpen,
+      },
+      { diet: organiser.diet, allergens: organiser.allergens ?? [] },
+    );
+    if (!orgCheck.safe) {
+      organiserConflicts.push({
+        guest_name: item.guestName,
+        dish_name: dish.name,
+        code: orgCheck.code ?? 'UNSAFE_DISH',
+        reasons: orgCheck.reasons,
+      });
+    }
+
     combinedQty.set(dish.id, (combinedQty.get(dish.id) ?? 0) + item.quantity);
   }
 
-  // Per-guest safety has already been verified above; pass permissive profile ONLY to shared cart/order checkout.
+  if (organiserConflicts.length > 0 && options.acknowledge_organiser_conflict !== true) {
+    const summary = organiserConflicts
+      .map((c) => `${c.guest_name}: ${c.dish_name} (${c.reasons.join(' ')})`)
+      .join('; ');
+    return {
+      requires_organiser_conflict_ack: true,
+      organiser_conflicts: organiserConflicts,
+      message: `Warning: ${organiserConflicts.length} friend item(s) conflict with your own diet/allergens — ${summary}. Acknowledge explicitly with acknowledge_organiser_conflict: true before issuing a confirmation ID.`,
+      preview: null,
+    };
+  }
+
+  // Per-guest safety has already been verified above (and any organiser conflict acknowledged).
   const groupCheckoutProfile = { diet: 'nonveg' as const, allergens: [] };
 
   if (options.action === 'preview') {
@@ -442,7 +484,12 @@ export async function checkoutGroupOrder(
       { acknowledge_high_value: options.acknowledge_high_value },
       groupCheckoutProfile,
     );
-    return { preview };
+    return {
+      requires_organiser_conflict_ack: false,
+      organiser_conflicts: organiserConflicts,
+      message: preview.message,
+      preview,
+    };
   }
 
   // Place order atomically using organiser's single-use confirmation_id

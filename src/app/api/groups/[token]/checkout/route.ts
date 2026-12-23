@@ -7,6 +7,7 @@ const bodySchema = z.object({
   action: z.enum(['preview', 'place']),
   confirmation_id: z.string().trim().min(1).optional(),
   acknowledge_high_value: z.boolean().optional(),
+  acknowledge_organiser_conflict: z.boolean().optional(),
 });
 
 export async function POST(
