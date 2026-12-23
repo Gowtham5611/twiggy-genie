@@ -15,9 +15,10 @@ function readJsonIfExists(filePath: string) {
 export async function GET() {
   const evalsDir = path.resolve(process.cwd(), 'evals');
   const latest = readJsonIfExists(path.join(evalsDir, 'latest-report.json'));
+  const v2 = readJsonIfExists(path.join(evalsDir, 'report-v2-phase5.json'));
   const baseline = readJsonIfExists(path.join(evalsDir, 'report-v1-baseline.json'));
   return Response.json(
-    { latest, baseline },
+    { latest, v2, baseline },
     {
       headers: {
         'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',

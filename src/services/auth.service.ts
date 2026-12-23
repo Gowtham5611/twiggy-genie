@@ -16,7 +16,12 @@ import {
   hashToken,
   verifyPassword,
 } from '@/lib/auth';
-import { DEFAULT_CITY_COORDS, SUPPORTED_CITIES, resolveCity } from '@/lib/cities';
+import {
+  DEFAULT_CITY_COORDS,
+  SUPPORTED_CITIES,
+  resolveAddressCoords,
+  resolveCity,
+} from '@/lib/cities';
 import { AppError } from '@/lib/errors';
 
 export const DIET_VALUES = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -202,7 +207,7 @@ export async function signupUser(
 
   const email = parsed.data.email.toLowerCase();
   const city = requireSupportedCity(parsed.data.city);
-  const coords = DEFAULT_CITY_COORDS[city];
+  const coords = resolveAddressCoords(city, parsed.data.address);
   const db = getDb();
 
   const [existing] = await db
@@ -342,15 +347,26 @@ export async function updateUserProfile(
   if (parsed.data.default_budget !== undefined) {
     updates.defaultBudget = parsed.data.default_budget;
   }
+  const db = getDb();
+  let effectiveCity = null as ReturnType<typeof resolveCity>;
   if (parsed.data.city !== undefined) {
-    const city = requireSupportedCity(parsed.data.city);
-    const coords = DEFAULT_CITY_COORDS[city];
-    updates.city = city;
+    effectiveCity = requireSupportedCity(parsed.data.city);
+  }
+  if (parsed.data.address !== undefined || effectiveCity !== null) {
+    const [existingUser] = await db
+      .select({ city: users.city, address: users.address })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!existingUser) throw new AppError('NOT_FOUND', 'User not found.', 404);
+    const nextCity = effectiveCity ?? resolveCity(existingUser.city) ?? 'Bengaluru';
+    const nextAddress = parsed.data.address ?? existingUser.address;
+    const coords = resolveAddressCoords(nextCity, nextAddress);
+    updates.city = nextCity;
+    updates.address = nextAddress;
     updates.lat = coords.lat;
     updates.lng = coords.lng;
   }
-
-  const db = getDb();
   if (Object.keys(updates).length === 0) {
     const [existing] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!existing) throw new AppError('NOT_FOUND', 'User not found.', 404);

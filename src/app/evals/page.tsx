@@ -14,11 +14,23 @@ interface EvalIntentRow {
   model_used: string;
   fallback_used: boolean;
   cart_total: number | null;
+  cart_eta_minutes?: number | null;
   reply_excerpt: string;
   error?: string;
 }
 
+interface MultiTurnRow {
+  id: string;
+  name: string;
+  passed: boolean;
+  violations: string[];
+  detail: string;
+  model_used: string;
+  latency_ms: number;
+}
+
 interface EvalReport {
+  scorer_version?: string;
   run_date: string;
   intents_run: number;
   task_success_count: number;
@@ -30,15 +42,17 @@ interface EvalReport {
   estimated_cost_usd: number;
   models_used: Record<string, number>;
   fallback_count: number;
+  multi_turn_results?: MultiTurnRow[];
   results: EvalIntentRow[];
 }
 
 export default function EvalsPage() {
   const [latest, setLatest] = useState<EvalReport | null>(null);
+  const [v2, setV2] = useState<EvalReport | null>(null);
   const [baseline, setBaseline] = useState<EvalReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showBaseline, setShowBaseline] = useState(false);
+  const [tab, setTab] = useState<'latest' | 'v2' | 'baseline'>('latest');
 
   useEffect(() => {
     fetch('/api/evals')
@@ -46,47 +60,60 @@ export default function EvalsPage() {
         if (!res.ok) throw new Error('Could not load eval reports.');
         const json = await res.json();
         setLatest(json.latest ?? null);
+        setV2(json.v2 ?? null);
         setBaseline(json.baseline ?? null);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load evals.'))
       .finally(() => setLoading(false));
   }, []);
 
-  const active = showBaseline && baseline ? baseline : latest;
+  const active =
+    tab === 'baseline' && baseline ? baseline : tab === 'v2' && v2 ? v2 : latest;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-hidden">
       <Navbar />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-              Real End-to-End Benchmarks (Unedited)
+              Real End-to-End Benchmarks (Unedited, All Earlier Runs Kept)
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold">Eval Dashboard</h1>
           </div>
-          {baseline && latest && (
-            <div className="flex gap-1 rounded-md border border-[var(--border)] bg-[var(--paper-elevated)] p-1 font-ticket text-xs">
+          <div className="flex flex-wrap gap-1 rounded-md border border-[var(--border)] bg-[var(--paper-elevated)] p-1 font-ticket text-xs">
+            <button
+              type="button"
+              onClick={() => setTab('latest')}
+              className={`rounded px-3 py-1 ${
+                tab === 'latest' ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              Latest (v3 Strict)
+            </button>
+            {v2 && (
               <button
                 type="button"
-                onClick={() => setShowBaseline(false)}
+                onClick={() => setTab('v2')}
                 className={`rounded px-3 py-1 ${
-                  !showBaseline ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)]'
+                  tab === 'v2' ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)]'
                 }`}
               >
-                Latest Run
+                v2 Phase 5
               </button>
+            )}
+            {baseline && (
               <button
                 type="button"
-                onClick={() => setShowBaseline(true)}
+                onClick={() => setTab('baseline')}
                 className={`rounded px-3 py-1 ${
-                  showBaseline ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)]'
+                  tab === 'baseline' ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)]'
                 }`}
               >
                 v1 Baseline
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -98,7 +125,8 @@ export default function EvalsPage() {
         ) : (
           <>
             <p className="mt-2 font-ticket text-xs text-[var(--ink-muted)]">
-              Run date: {new Date(active.run_date).toLocaleString()} · Models:{' '}
+              Scorer: {active.scorer_version ?? 'v1/v2'} · Run date:{' '}
+              {new Date(active.run_date).toLocaleString()} · Models:{' '}
               {Object.entries(active.models_used)
                 .map(([m, n]) => `${m} (${n})`)
                 .join(', ')}
@@ -116,7 +144,10 @@ export default function EvalsPage() {
                   label: 'Latency p50 / p95',
                   value: `${active.latency_ms.p50} / ${active.latency_ms.p95} ms`,
                 },
-                { label: 'Tokens (Cost)', value: `${active.tokens.total.toLocaleString()} ($${active.estimated_cost_usd})` },
+                {
+                  label: 'Tokens (Cost)',
+                  value: `${active.tokens.total.toLocaleString()} ($${active.estimated_cost_usd})`,
+                },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -130,6 +161,39 @@ export default function EvalsPage() {
               ))}
             </section>
 
+            {active.multi_turn_results && active.multi_turn_results.length > 0 && (
+              <section className="mt-6">
+                <h2 className="font-display text-lg font-bold">Multi-Turn State Checks</h2>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {active.multi_turn_results.map((mt) => (
+                    <div
+                      key={mt.id}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 font-ticket text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{mt.name}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${
+                            mt.passed
+                              ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                              : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                          }`}
+                        >
+                          {mt.passed ? 'PASS' : 'FAIL'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[var(--ink-muted)]">
+                        {mt.detail} · {mt.model_used} · {mt.latency_ms}ms
+                      </p>
+                      {mt.violations.length > 0 && (
+                        <p className="mt-1 text-[var(--chilli)]">{mt.violations.join(', ')}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <div className="mt-6 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]">
               <table className="w-full text-left font-ticket text-xs">
                 <thead className="border-b border-[var(--border)] bg-[var(--paper)] uppercase text-[var(--ink-muted)]">
@@ -140,6 +204,7 @@ export default function EvalsPage() {
                     <th className="px-3 py-2">Intent</th>
                     <th className="px-3 py-2">Model</th>
                     <th className="px-3 py-2">Tools</th>
+                    <th className="px-3 py-2">Cart</th>
                     <th className="px-3 py-2">Latency</th>
                     <th className="px-3 py-2">Violations / Note</th>
                   </tr>
@@ -166,6 +231,10 @@ export default function EvalsPage() {
                         {row.fallback_used ? ' (fb)' : ''}
                       </td>
                       <td className="px-3 py-2">{row.tool_calls}</td>
+                      <td className="px-3 py-2">
+                        {row.cart_total !== null ? `₹${row.cart_total}` : '—'}
+                        {row.cart_eta_minutes ? ` (${row.cart_eta_minutes}m)` : ''}
+                      </td>
                       <td className="px-3 py-2">{row.latency_ms}ms</td>
                       <td className="max-w-xs px-3 py-2 text-[var(--chilli)]">
                         {row.violations.length > 0 ? row.violations.join(', ') : row.error ?? '—'}

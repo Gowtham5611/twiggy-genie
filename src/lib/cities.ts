@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export const SUPPORTED_CITIES = [
   'Bengaluru',
   'Mumbai',
@@ -95,5 +97,75 @@ export function calculateEtaMinutes(
     distance_km,
     travel_minutes,
     eta_minutes: prepMinutes + travel_minutes,
+  };
+}
+
+// Offline approximate coordinates for well-known neighbourhoods in each supported city.
+const NEIGHBOURHOOD_COORDS: Record<SupportedCity, Array<{ match: RegExp; lat: number; lng: number }>> = {
+  Bengaluru: [
+    { match: /indiranagar/i, lat: 12.9784, lng: 77.6408 },
+    { match: /koramangala/i, lat: 12.9352, lng: 77.6245 },
+    { match: /whitefield/i, lat: 12.9698, lng: 77.75 },
+    { match: /electronic\s*city/i, lat: 12.8452, lng: 77.6602 },
+    { match: /hsr\s*layout/i, lat: 12.9121, lng: 77.6446 },
+    { match: /jayanagar/i, lat: 12.9308, lng: 77.5838 },
+  ],
+  Mumbai: [
+    { match: /bandra/i, lat: 19.0596, lng: 72.8295 },
+    { match: /andheri/i, lat: 19.1136, lng: 72.8697 },
+    { match: /powai/i, lat: 19.1176, lng: 72.906 },
+    { match: /colaba/i, lat: 18.9067, lng: 72.8147 },
+  ],
+  Delhi: [
+    { match: /connaught\s*place|\bcp\b/i, lat: 28.6315, lng: 77.2167 },
+    { match: /saket/i, lat: 28.5245, lng: 77.2066 },
+    { match: /dwarka/i, lat: 28.5921, lng: 77.046 },
+    { match: /hauz\s*khas/i, lat: 28.5494, lng: 77.2001 },
+  ],
+  Hyderabad: [
+    { match: /banjara\s*hills/i, lat: 17.4156, lng: 78.4347 },
+    { match: /hitech\s*city|madhapur/i, lat: 17.4435, lng: 78.3772 },
+    { match: /gachibowli/i, lat: 17.4401, lng: 78.3489 },
+    { match: /secunderabad/i, lat: 17.4399, lng: 78.4983 },
+  ],
+  Pune: [
+    { match: /koregaon\s*park/i, lat: 18.5362, lng: 73.8939 },
+    { match: /hinjewadi/i, lat: 18.5913, lng: 73.7389 },
+    { match: /kothrud/i, lat: 18.5074, lng: 73.8077 },
+    { match: /baner/i, lat: 18.559, lng: 73.7868 },
+  ],
+  Chennai: [
+    { match: /t\.?\s*nagar/i, lat: 13.0418, lng: 80.2341 },
+    { match: /adyar/i, lat: 13.0012, lng: 80.2565 },
+    { match: /velachery/i, lat: 12.9815, lng: 80.218 },
+    { match: /anna\s*nagar/i, lat: 13.085, lng: 80.2101 },
+  ],
+};
+
+/**
+ * Deterministic, zero-network coordinate resolver for user delivery addresses.
+ * Uses known neighbourhood coordinates when matched; otherwise derives a repeatable
+ * offset within ~5 km of the city center from a SHA-256 hash of the normalized address.
+ */
+export function resolveAddressCoords(
+  city: SupportedCity,
+  address: string,
+): { lat: number; lng: number } {
+  const base = DEFAULT_CITY_COORDS[city];
+  const cleaned = address.trim();
+  if (!cleaned || cleaned === base.defaultAddress) {
+    return { lat: base.lat, lng: base.lng };
+  }
+  const known = NEIGHBOURHOOD_COORDS[city].find((n) => n.match.test(cleaned));
+  if (known) {
+    return { lat: known.lat, lng: known.lng };
+  }
+  const digest = createHash('sha256').update(`${city}:${cleaned.toLowerCase()}`, 'utf8').digest();
+  // Map bytes deterministically to [-0.045, +0.045] degrees (~±5 km)
+  const latOffset = ((digest.readUInt16BE(0) / 65535) * 2 - 1) * 0.045;
+  const lngOffset = ((digest.readUInt16BE(2) / 65535) * 2 - 1) * 0.045;
+  return {
+    lat: Math.round((base.lat + latOffset) * 100000) / 100000,
+    lng: Math.round((base.lng + lngOffset) * 100000) / 100000,
   };
 }
