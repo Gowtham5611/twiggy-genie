@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
+import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 
 interface ToolTraceEntry {
   tool: string;
@@ -101,6 +102,9 @@ export default function GeniePage() {
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [usuals, setUsuals] = useState<UsualSuggestion[]>([]);
   const [input, setInput] = useState('');
+  const [inputSource, setInputSource] = useState<'text' | 'voice'>('text');
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [holdProgress, setHoldProgress] = useState(0);
@@ -166,7 +170,10 @@ export default function GeniePage() {
     const text = input.trim();
     if (!text || sending) return;
 
+    const currentSource = inputSource;
     setInput('');
+    setInputSource('text');
+    setVoiceTranscript(null);
     setError(null);
     setSending(true);
     setLiveTools([]);
@@ -188,7 +195,11 @@ export default function GeniePage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, conversation_id: conversationId }),
+        body: JSON.stringify({
+          message: text,
+          conversation_id: conversationId,
+          source: currentSource,
+        }),
       });
 
       if (res.status === 401) {
@@ -247,6 +258,7 @@ export default function GeniePage() {
             setPendingPreview(ev.result.pending_preview);
             if (ev.result.cart) setCart(ev.result.cart);
             if (ev.result.placed_order) setPlacedOrder(ev.result.placed_order);
+            if (ttsEnabled && ev.result.reply) speakReplyIfSupported(ev.result.reply);
           } else if (ev.type === 'error') {
             setError(ev.message);
           }
@@ -535,25 +547,45 @@ export default function GeniePage() {
               <div ref={bottomRef} />
             </div>
 
-            <form
-              onSubmit={sendMessage}
-              className="flex gap-2 border-t border-[var(--border)] p-3"
-            >
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                disabled={sending}
-                placeholder="Ask Genie to find food, swap items, or preview your order…"
-                className="flex-1 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm focus:border-[var(--ink)] focus:outline-none disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                disabled={sending || !input.trim()}
-                className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)] hover:opacity-90 disabled:opacity-50"
-              >
-                {sending ? '…' : 'Send'}
-              </button>
-            </form>
+            <div className="space-y-2 border-t border-[var(--border)] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <VoiceControls
+                  disabled={sending}
+                  ttsEnabled={ttsEnabled}
+                  onToggleTts={() => setTtsEnabled((v) => !v)}
+                  onTranscript={(transcript) => {
+                    setVoiceTranscript(transcript);
+                    setInput(transcript);
+                    setInputSource('voice');
+                  }}
+                />
+                {voiceTranscript && (
+                  <span className="font-ticket text-[10px] text-[var(--turmeric)]">
+                    Voice transcript ready — voice orders require Hold to Stamp Order button
+                  </span>
+                )}
+              </div>
+              <form onSubmit={sendMessage} className="flex gap-2">
+                <input
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    setInputSource('text');
+                    setVoiceTranscript(null);
+                  }}
+                  disabled={sending}
+                  placeholder="Ask Genie (or tap Voice) to find food, swap items, or preview your order…"
+                  className="flex-1 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm focus:border-[var(--ink)] focus:outline-none disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !input.trim()}
+                  className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)] hover:opacity-90 disabled:opacity-50"
+                >
+                  {sending ? '…' : 'Send'}
+                </button>
+              </form>
+            </div>
           </section>
 
           {/* Right: Live Kitchen Pass Cart Ticket */}

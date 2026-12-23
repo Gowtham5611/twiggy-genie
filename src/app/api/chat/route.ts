@@ -19,6 +19,7 @@ export const maxDuration = 60;
 const chatBodySchema = z.object({
   message: z.string().trim().min(1).max(2000),
   conversation_id: z.string().uuid().nullable().optional(),
+  source: z.enum(['text', 'voice']).optional(),
 });
 
 async function getRawRequestToken(request: Request): Promise<string | null> {
@@ -125,6 +126,7 @@ export async function POST(request: Request) {
             mcpUrl,
             message: parsed.data.message,
             conversationId: parsed.data.conversation_id ?? null,
+            inputSource: parsed.data.source ?? 'text',
             onEvent: send,
           });
         } catch (err) {

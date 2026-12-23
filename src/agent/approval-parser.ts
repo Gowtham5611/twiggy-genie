@@ -85,3 +85,15 @@ export function isClearApproval(rawText: string): boolean {
   if (MODIFIER_OR_NEGATION_PATTERN.test(trimmed)) return false;
   return false;
 }
+
+/**
+ * Voice transcripts must NEVER trigger automatic order placement — a physical
+ * button press (POST /api/chat/approve) is always required for voice orders.
+ */
+export function shouldAutoApproveText(
+  rawText: string,
+  source: 'text' | 'voice' = 'text',
+): boolean {
+  if (source === 'voice') return false;
+  return isClearApproval(rawText);
+}

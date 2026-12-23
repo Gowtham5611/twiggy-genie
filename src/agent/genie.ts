@@ -2,7 +2,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { jsonSchema, stepCountIs, streamText, tool, type ModelMessage } from 'ai';
-import { isClearApproval } from '@/agent/approval-parser';
+import { isClearApproval, shouldAutoApproveText } from '@/agent/approval-parser';
 import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
@@ -243,6 +243,7 @@ export interface RunGenieParams {
   mcpUrl: string;
   message: string;
   conversationId?: string | null;
+  inputSource?: 'text' | 'voice';
   onEvent?: (event: GenieStreamEvent) => void;
 }
 
@@ -459,11 +460,48 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
   const restrictions = await mergeStickyRestrictions(conv.id, params.user.diet, parsedRestrictions);
   emit({ type: 'meta', conversation_id: conv.id, restrictions });
 
-  // 3. Check for clear standalone approval handled purely by code
+  // 3. Check for clear standalone approval handled purely by code.
+  // Voice transcripts are NEVER allowed to auto-approve — require physical button press.
+  const hasPending = Boolean(
+    restrictions.pendingConfirmationId || restrictions.pendingRequiresHighValueAck,
+  );
   if (
+    params.inputSource === 'voice' &&
     isClearApproval(params.message) &&
-    (restrictions.pendingConfirmationId || restrictions.pendingRequiresHighValueAck)
+    hasPending
   ) {
+    const reply =
+      'Voice approval is disabled for safety. Please press and hold **Stamp to Place Order** on the kitchen ticket (or type "yes") to confirm and place your order.';
+    await saveConversationMessage({
+      conversationId: conv.id,
+      role: 'assistant',
+      content: reply,
+    });
+    emit({ type: 'delta', text: reply });
+    const voiceBlockedResult: GenieTurnResult = {
+      conversation_id: conv.id,
+      reply,
+      model_used: 'voice-approval-guard',
+      fallback_used: false,
+      tool_trace: [],
+      restrictions,
+      pending_preview: {
+        confirmation_id: restrictions.pendingConfirmationId,
+        requires_high_value_ack: restrictions.pendingRequiresHighValueAck,
+        total: restrictions.pendingTotal,
+        cart_hash: restrictions.pendingCartHash,
+      },
+      placed_order: null,
+      cart: null,
+      usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+      latency_ms: Date.now() - startedAt,
+      approval_handled_by_code: false,
+    };
+    emit({ type: 'done', result: voiceBlockedResult });
+    return voiceBlockedResult;
+  }
+
+  if (shouldAutoApproveText(params.message, params.inputSource ?? 'text') && hasPending) {
     return approvePendingPreview({
       user: params.user,
       bearerToken: params.bearerToken,
