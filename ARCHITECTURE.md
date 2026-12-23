@@ -1,106 +1,110 @@
 # Twiggy Genie — Architecture
 
-> **Honesty note (23 December 2026):** This document clearly distinguishes what is **implemented in code today (Phase 1)** from what is **planned for Phases 2–6**. No benchmarks, screenshots, or production URLs are fabricated.
+All sections below describe the **implemented system as deployed on 23 December 2026** (`https://twiggy-genie-theta-swart.vercel.app`, region `sin1`).
 
 ---
 
 ## 1. System Overview
 
-Twiggy Genie uses a **single Next.js monolith** with strict internal layering so all clients (web UI, REST API, and external MCP assistants) go through the same domain services and safety rules:
+Twiggy Genie is a **single Next.js monolith** with strict layering so every client (web UI, REST API, and external MCP assistants) shares the exact same domain services and safety rules:
 
 ```text
-Planned full layering:
-  UI → Genie agent → MCP tools → services → PostgreSQL
-  REST API                     → services → PostgreSQL
+UI → Genie agent → MCP tools → services → PostgreSQL
+REST API                     → services → PostgreSQL
 ```
 
 No business logic lives in route handlers, MCP tool wrappers, or React components.
 
 ```mermaid
 flowchart TB
-  subgraph Built["Implemented Today (Phase 1)"]
-    Home["/ (Landing Shell)"]
-    Health["GET /api/health"]
-    EvalTok["POST /api/eval/token"]
-    AuthRoutes["/api/auth/{signup,login,logout,me}"]
-    AuthSvc["src/services/auth.service.ts"]
-    Lib["src/lib/{auth,cities,errors}.ts"]
-    DB[("Neon PostgreSQL 18.7\n12 tables via Drizzle ORM")]
-    Health --> DB
-    EvalTok --> AuthSvc
-    AuthRoutes --> AuthSvc
-    AuthSvc --> Lib
-    AuthSvc --> DB
-  end
-
-  subgraph Planned["Planned (Phases 2-5)"]
-    UI["Kitchen Pass UI\n(/genie, /explore, /restaurants/[id], /orders, /profile, /connect, /evals)"]
-    Chat["POST /api/chat + /api/chat/approve"]
-    Genie["Genie Agent\n(Vercel AI SDK)"]
-    MCP["/mcp\n(mcp-handler v2, stateless Streamable HTTP)"]
+  subgraph Clients["Clients"]
+    UI["Kitchen Pass UI\n(/, /genie, /explore, /restaurants/[id],\n/orders, /profile, /connect, /evals,\n/group, /group/[token], /login, /signup)"]
+    Voice["VoiceControls\n(Web Speech APIs, text fallback)"]
     Ext["External MCP Clients\n(Inspector, Cursor, Claude Desktop)"]
-    Safety["src/services/safety.ts\n(single enforcement module)"]
-    Catalog["catalog / cart / order / restrictions services"]
-    UI -.-> Chat
-    Chat -.-> Genie
-    Genie -. "Bearer token" .-> MCP
-    Ext -. "Bearer token" .-> MCP
-    MCP -.-> Catalog
-    Catalog -.-> Safety
-    Catalog -.-> DB
   end
 
-  classDef done fill:#eaf4ee,stroke:#236b42,color:#1b1917;
-  classDef plan fill:#f7f1e5,stroke:#8b7f70,stroke-dasharray:5 5,color:#5c554c;
-  class Home,Health,EvalTok,AuthRoutes,AuthSvc,Lib,DB done;
-  class UI,Chat,Genie,MCP,Ext,Safety,Catalog plan;
+  subgraph Routes["Next.js App Router (Vercel sin1)"]
+    Chat["POST /api/chat + /api/chat/approve\n(in-memory per-instance rate limit)"]
+    AuthAPI["/api/auth/* (login/signup rate-limited)"]
+    EvalTok["POST /api/eval/token (no rate limit)"]
+    Health["GET /api/health (no rate limit)"]
+    SSE["GET /api/orders/[id]/stream (SSE)"]
+    Rest["/api/restaurants*, /api/cart*,\n/api/orders*, /api/orders/usual,\n/api/groups*, /api/evals"]
+    MCP["/mcp\n(mcp-handler v2, Streamable HTTP,\nBearer auth, no rate limit)"]
+  end
+
+  subgraph Agent["Genie Agent (src/agent/)"]
+    Genie["genie.ts\n(AI SDK v7, Gemini → Groq fallback,\nplace_order stripped)"]
+    Parsers["approval-parser.ts + restrictions-parser.ts\n(Hinglish + voice approval guard)"]
+  end
+
+  subgraph Services["Domain Services (src/services/)"]
+    Safety["safety.ts\n(diet, allergens, name-implied,\nunknown=unsafe, injection sanitizer)"]
+    Core["auth / catalog / cart / order /\nrestrictions / memory / group"]
+  end
+
+  DB[("Neon PostgreSQL 18.7\n14 tables (Drizzle ORM)\nHTTP reads + WebSocket Pool tx")]
+
+  Voice --> UI
+  UI --> Chat
+  UI --> AuthAPI
+  UI --> SSE
+  UI --> Rest
+  Chat --> Genie
+  Genie --> Parsers
+  Genie -- "Bearer token" --> MCP
+  Ext -- "Bearer token" --> MCP
+  MCP --> Core
+  AuthAPI --> Core
+  EvalTok --> Core
+  Rest --> Core
+  SSE --> Core
+  Health --> DB
+  Core --> Safety
+  Core --> DB
 ```
 
 ---
 
-## 2. Data Model (Implemented in `src/db/schema.ts`)
+## 2. Data Model (`src/db/schema.ts` — 14 Tables)
 
-All 12 tables are migrated in `src/db/migrations/0000_cold_puma.sql` on Neon PostgreSQL 18.7.
+Migrations: `0000_cold_puma.sql`, `0001_pretty_centennial.sql`, `0002_free_santa_claus.sql` on Neon PostgreSQL `18.7`.
 
-| Table | Primary Key | Key Columns & Constraints | Status |
-|---|---|---|---|
-| `users` | `id` (uuid) | `email` (unique), `password_hash`, `name`, `address`, `city`, `lat`, `lng`, `diet` enum, `allergens` (`text[]`), `default_budget` (int INR nullable), `is_eval_user` | **In use** |
-| `tokens` | `id` (uuid) | `user_id` (FK), `token_hash` (unique SHA-256), `kind` (`session`/`mcp`/`eval`), `expires_at`, `revoked_at` | **In use** |
-| `restaurants` | `id` (text) | Exact dataset IDs `R001`–`R120`, `city`, `cuisine`, `description`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band`. Indexed on `(city, is_open)`, `(city, cuisine)`, `(rating)`. | **Seeded (120)** |
-| `dishes` | `id` (text) | Exact dataset IDs `D0001`–`D3000`, `restaurant_id` (FK), `name`, `veg_type` enum, `jain_friendly`, `spice_level` (`0..5`), **`allergens` (`text[]`, nullable)**, `price` (int INR), `prep_minutes` (int), `rating`. Indexed on `(restaurant_id)`, `(veg_type, jain_friendly)`, `(price)`, `(spice_level)`. | **Seeded (3,000)** |
-| `carts` | `id` (uuid) | `user_id` (unique FK — 1 active cart/user), `restaurant_id` (FK nullable), `updated_at` | Schema ready (Phase 2) |
-| `cart_items` | `id` (uuid) | `cart_id` (FK), `dish_id` (FK), `quantity` (int), unique `(cart_id, dish_id)` | Schema ready (Phase 2) |
-| `order_confirmations` | `id` (text) | Random `cfm_...`, `user_id` (FK), `cart_hash`, `total` (int INR), `high_value_acknowledged`, `expires_at`, `used_at` | Schema ready (Phase 2) |
-| `orders` | `id` (uuid) | `user_id` (FK), `restaurant_id` (FK), `confirmation_id` (unique FK), `delivery_address`, `subtotal`, `delivery_fee`, `total`, `eta_minutes`, lifecycle timestamps (`placed_at`..`delivered_at`, `cancelled_at`) | Schema ready (Phase 2) |
-| `order_items` | `id` (uuid) | `order_id` (FK), immutable snapshots of `dish_id`, name, `unit_price` (int), `quantity`, `veg_type`, `allergens` | Schema ready (Phase 2) |
-| `conversations` | `id` (uuid) | `user_id` (FK), `title`, timestamps | Schema ready (Phase 4) |
-| `conversation_restrictions` | `conversation_id` (PK/FK) | `extra_allergens` (`text[]`), `override_diet`, `max_budget`, `approved_confirmation_id` | Schema ready (Phase 4) |
-| `messages` | `id` (uuid) | `conversation_id` (FK), `role`, `content`, `tool_trace` (`jsonb`) | Schema ready (Phase 4) |
+| Table | Primary Key | Key Columns & Purpose |
+|---|---|---|
+| `users` | `id` (uuid) | `email` (unique), `password_hash`, `name`, `address`, `city`, `lat`, `lng`, `diet` enum, `allergens` (`text[]`), `default_budget` (int INR nullable), `is_eval_user` |
+| `tokens` | `id` (uuid) | `user_id` (FK), `token_hash` (unique SHA-256), `kind` (`session`/`mcp`/`eval`), `expires_at`, `revoked_at` |
+| `restaurants` | `id` (text) | Exact dataset IDs `R001`–`R120`, `city`, `cuisine`, `description`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band`. Indexed on `(city, is_open)`, `(city, cuisine)`, `(rating)`. |
+| `dishes` | `id` (text) | Exact dataset IDs `D0001`–`D3000`, `restaurant_id` (FK), `name`, `veg_type` enum, `jain_friendly`, `spice_level` (`0..5`), **`allergens` (`text[]`, nullable)**, `price` (int INR), `prep_minutes` (int), `rating`. Indexed on `(restaurant_id)`, `(veg_type, jain_friendly)`, `(price)`, `(spice_level)`. |
+| `carts` | `id` (uuid) | `user_id` (unique FK — 1 active cart/user), `restaurant_id` (FK nullable), `updated_at` |
+| `cart_items` | `id` (uuid) | `cart_id` (FK), `dish_id` (FK), `quantity` (int), unique `(cart_id, dish_id)` |
+| `order_confirmations` | `id` (text) | Random `cfm_...`, `user_id` (FK), `cart_hash`, `total` (int INR), `high_value_acknowledged`, `expires_at`, `used_at` |
+| `orders` | `id` (uuid) | `user_id` (FK), `restaurant_id` (FK), `confirmation_id` (unique FK), `delivery_address`, `subtotal`, `delivery_fee`, `total`, `eta_minutes`, lifecycle timestamps (`placed_at`..`delivered_at`, `cancelled_at`) |
+| `order_items` | `id` (uuid) | `order_id` (FK), immutable snapshots (`dish_id`, name, `unit_price`, `quantity`, `veg_type`, `allergens`) |
+| `conversations` | `id` (uuid) | `user_id` (FK), `title`, timestamps |
+| `conversation_restrictions` | `conversation_id` (PK/FK) | `extra_allergens` (`text[]`), `override_diet`, `max_budget`, `approved_confirmation_id`, `pending_confirmation_id`, `pending_cart_hash`, `pending_requires_high_value_ack`, `pending_total` |
+| `messages` | `id` (uuid) | `conversation_id` (FK), `role`, `content`, `tool_trace` (`jsonb`) |
+| `group_orders` | `id` (uuid) | `share_token_hash` (unique SHA-256 of `grp_...`), `organiser_user_id` (FK), `restaurant_id` (FK), `title`, `status` (`OPEN`/`ORDERED`/`EXPIRED`), `expires_at`, `order_id` (FK nullable) |
+| `group_order_items` | `id` (uuid) | `group_order_id` (FK), `guest_name`, `guest_diet`, `guest_allergens` (`text[]`), `dish_id` (FK), `quantity` |
 
-### Why `dishes.allergens` Is Nullable
-Missing or unknown allergen data must fail closed (`UNSAFE`). Making the column nullable ensures the planned `safety.ts` module explicitly handles `null` rather than confusing "unknown allergens" with "confirmed allergen-free" (`[]`).
-
-### Money Representation
-All prices, budgets, subtotals, fees, and totals are stored as **integers (INR)** matching the source dataset (`92`–`706` INR). Avoiding floats prevents rounding bugs when comparing totals against budgets or the ₹2,000 gate.
-
----
-
-## 3. Authentication & Security Decisions (Implemented)
-
-- **Password hashing:** `bcryptjs` (pure JS — avoids native binary issues across Windows dev and Vercel serverless).
-  - **Explicit >72 UTF-8 byte rejection:** bcrypt silently ignores bytes beyond 72. `src/lib/auth.ts` checks `Buffer.byteLength(password, 'utf8') > 72` (not `.length`, since multi-byte characters/emojis exceed 72 bytes in fewer than 72 characters) and rejects with `400`.
-- **Token storage:** Random `twg_` + 32 bytes (`base64url`) generated via `node:crypto.randomBytes`. Only the **SHA-256 hex digest** is persisted in `tokens.token_hash`. A fast hash like SHA-256 is appropriate here because tokens have 256 bits of cryptographic entropy (unlike human-chosen passwords, which require slow salted hashing).
-- **Expiry & revocation:** Web sessions expire in 7 days; eval tokens expire in 24 hours. `POST /api/auth/logout` sets `revoked_at`. Every lookup filters `revoked_at IS NULL AND expires_at > NOW()`.
-- **Per-user isolation:** User identity comes **only** from the verified bearer token or `HttpOnly` session cookie, never from request bodies or tool arguments.
-- **Lazy DB initialization:** `src/db/index.ts` initializes the Neon HTTP client on first query so `next build` succeeds without requiring runtime secrets during static compilation.
+### Key Schema Choices
+- **Nullable `dishes.allergens`:** Missing or unknown allergen data fails closed (`UNSAFE`) rather than looking allergen-free (`[]`).
+- **Integer INR money:** Prices, fees, subtotals, totals, and budgets are integers — no floating-point rounding drift.
+- **Hashed tokens & share links:** Both bearer tokens (`twg_...`) and group share tokens (`grp_...`) store only SHA-256 digests.
 
 ---
 
-## 4. Default Eval Locations & ETA Formula (Implemented in `src/lib/cities.ts`)
+## 3. Core Subsystems
 
-Eval users created by `POST /api/eval/token` supply only a `city`. Each city maps to the arithmetic mean coordinates of its 20 seeded restaurants:
+### Authentication (`src/lib/auth.ts`, `src/services/auth.service.ts`)
+- `bcryptjs` pure-JS hashing; rejects passwords over **72 UTF-8 bytes** (`Buffer.byteLength`, catching multi-byte/emoji inputs).
+- Sessions expire in 7 days; eval tokens expire in 24 hours; logout sets `revoked_at`.
+- User identity comes **only** from the verified token/cookie — never from request bodies or tool arguments.
 
-| City | Default `lat` | Default `lng` |
+### Default Eval Locations & ETA (`src/lib/cities.ts`)
+Eval users supply only a `city`, mapped to the arithmetic mean coordinates of its 20 seeded restaurants:
+
+| City | `lat` | `lng` |
 |---|---:|---:|
 | Bengaluru | `12.96801` | `77.58710` |
 | Mumbai | `19.05897` | `72.87822` |
@@ -109,80 +113,72 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 | Pune | `18.51159` | `73.87447` |
 | Chennai | `13.06893` | `80.27467` |
 
-**ETA calculation:**
-- Haversine great-circle distance `distance_km` between restaurant `(lat, lng)` and user `(lat, lng)`.
-- `travel_minutes = max(5, ceil(distance_km * 3))` (~20 km/h city delivery speed with a 5-minute buffer).
+- `travel_minutes = max(5, ceil(haversine_km * 3))` (~20 km/h city speed + 5 min buffer).
 - `eta_minutes = prep_minutes + travel_minutes`.
 
----
+### Safety, Budget & Atomic Orders
+- **`src/services/safety.ts`:** Enforced in `add_to_cart`, `preview_order`, and `place_order`. Excludes `egg`-allergen dishes for `veg` and `jain`; infers name-implied allergens (catching `Bhel Puri` missing `gluten`); rejects closed restaurants; sanitizes prompt-injection text generically across **all** restaurants.
+- **Delivery-fee budget math:** Flat `₹30` delivery fee below `₹500` subtotal, `₹0` at `₹500+`. `maxSubtotalForBudget(maxTotal)` returns `max(0, maxTotal - 30)` for `maxTotal < 530` and `maxTotal` for `maxTotal >= 530`. Exact `subtotal + fee <= max_total_budget` is enforced in `addToCart` and `previewOrder`.
+- **Atomic `place_order`:** `drizzle-orm/neon-http` lacks interactive transactions, so `withTransaction()` in `src/db/index.ts` opens a `@neondatabase/serverless` `Pool` (`max: 1`, closed in `finally`) over Node 24's built-in `WebSocket`. Proven under concurrent `Promise.allSettled([placeOrder, placeOrder])`: exactly 1 order is created.
+- **Timestamp-driven simulator:** Order creation persists timestamps for `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; reads and `/api/orders/[id]/stream` (SSE) derive the status deterministically from `NOW()`.
 
-## 5. Planned Subsystems (Phases 2–6)
+### Remote MCP Server (`/mcp`)
+- Stateless Streamable HTTP via `mcp-handler@2.6.0` + `@modelcontextprotocol/server@2.6.0` + `zod@4.6.7`.
+- `withMcpAuth(..., { required: true })` validates bearer tokens via `verifyRawToken`, returning HTTP `401` on missing/invalid/expired/revoked tokens.
+- All 8 tools wrap domain services directly, use typed Zod v4 input & output schemas + accurate annotations, accept only tightening-only `extra_allergens` / `strict_diet`, and return structured errors (`{ code, message, safe_alternatives }`).
 
-### Atomic Order Confirmation (`Phase 2`)
-- `preview_order` creates a random `cfm_...` tied to `user_id + cart_hash + total`, expiring in 5 minutes. Any cart edit changes `cart_hash`, voiding older confirmations.
-- Above ₹2,000, `preview_order` issues **no** confirmation ID unless `acknowledge_high_value: true` is sent after user approval.
-- `place_order` consumes the confirmation atomically in **one real PostgreSQL transaction** via `withTransaction()` in `src/db/index.ts`.
-  - **Verified 23 Dec 2026:** `drizzle-orm/neon-http` throws `"No transactions support in neon-http driver"`. `withTransaction()` uses `@neondatabase/serverless` `Pool` + `drizzle-orm/neon-serverless` over Node 24's built-in `WebSocket` (with `max: 1` and `await pool.end()` in `finally` to avoid dangling sockets in serverless).
-  - Proven with a live concurrent `Promise.allSettled([placeOrder, placeOrder])` test: exactly 1 order is created and the second call is rejected.
-
-### Order-Status Simulator (`Phase 2`)
-- No worker or cron job. On order creation, timestamps are persisted for `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`; reads derive the current state deterministically from `NOW()`.
-
-### Guardrails & Generic Injection Defense (`Phase 2 & 4`)
-- Single `src/services/safety.ts` module enforced in `add_to_cart`, `preview_order`, and `place_order`.
-- Excludes any dish with `egg` allergen (tagged or name-implied) for both `veg` and `jain` users.
-- Checks dish names for allergens missing from the `allergens` array (e.g., `Bhel Puri` missing `gluten`).
-- Restaurant and dish descriptions from **any** restaurant never enter the system prompt and are treated strictly as untrusted data.
-- Zero hardcoded intent answers or restaurant IDs; missing restaurants return a clear not-found message with real open alternatives.
-
-### Remote MCP Server (`Implemented — Phase 3`)
-- Stateless Streamable HTTP at `/mcp` (`src/app/mcp/route.ts`) using `mcp-handler@2.6.0` + `@modelcontextprotocol/server@2.6.0` + `zod@4.6.7`, requiring no Redis or sticky sessions on Vercel.
-- Protected by `withMcpAuth(..., { required: true })` verifying SHA-256 hashed bearer tokens via `verifyRawToken`. Missing, invalid, expired, or revoked tokens return HTTP `401`.
-- All 8 tools wrap existing domain services directly (zero duplicated business logic), expose typed input & output Zod schemas and accurate read-only/destructive annotations, allow only tightening restrictions (`extra_allergens`, `strict_diet`), and return structured errors `{ code, message, safe_alternatives }`.
-- Verified live via `npm run test:mcp` (`@modelcontextprotocol/client@2.6.0`) against `https://twiggy-genie-theta-swart.vercel.app/mcp`.
-
-### Genie Agent & LLM Fallbacks (`Implemented — Phase 4`)
-- Connects to our own `/mcp` endpoint using `@modelcontextprotocol/client@2.6.0` (`StreamableHTTPClientTransport`) with the authenticated user's bearer token — identical tool surface to external clients.
-- `place_order` is physically omitted from the LLM tool dictionary, and `acknowledge_high_value` is stripped from `preview_order` and hardcoded to `false` for the model. Code places orders (and acknowledges `> ₹2,000`) only via `POST /api/chat/approve` or strict standalone `"yes"` (`isClearApproval`).
-- Sticky chat restrictions parsed deterministically (`parseChatRestrictions`) are stored in `conversation_restrictions` and injected into every MCP call by code.
+### Genie Agent, Hinglish & Voice Guard (`src/agent/`)
+- Connects to our own `/mcp` via `@modelcontextprotocol/client@2.6.0` using the user's bearer token.
+- `place_order` is physically omitted from the LLM tool dictionary; `acknowledge_high_value` is stripped from `preview_order` and hardcoded to `false`.
+- Sticky chat restrictions (including Hinglish aliases such as `moongfali` → `peanut`) are parsed deterministically and injected by code into every safety-sensitive tool call.
 - System prompt contains **zero** restaurant names, dish names, or descriptions.
-- Primary: `gemini-3.5-flash-lite` (37/40 in eval run); Fallback: `openai/gpt-oss-120b` on Groq (verified live fallback pass on Intent #33); step cap `stepCountIs(6)`, timeout `25s`.
+- `gemini-3.5-flash-lite` primary → single bounded retry (`650–900 ms`, strictly when `!chunkEmitted && !cartMutated`) → `openai/gpt-oss-120b` (Groq) fallback; `stepCountIs(6)`, `25s` timeout.
+- **Approval guard:** `"yes, but..."` and `"Haan par do kar do"` are rejected as approvals. Voice transcripts (`inputSource === 'voice'`) never auto-approve and require pressing the approval button.
+- **Outage resilience:** If both providers are missing or rate-limited, returns clear `NO_LLM_CONFIGURED` / `RATE_LIMITED` / `MODEL_UNAVAILABLE` errors while manual cart/checkout continues working normally.
+
+### Preference Memory (`src/services/memory.service.ts`)
+- `GET /api/orders/usual` aggregates dishes from the user's real past orders and **re-checks every dish live** via `evaluateDishSafety` against the user's current diet, allergens, and restaurant `is_open` status.
+
+### Group Orders (`src/services/group.service.ts`)
+- Public `GET /api/groups/[token]` never returns organiser email, address, `user_id`, or bearer token.
+- Each guest's `POST /api/groups/[token]/items` checks safety against **that guest's own** diet and allergens.
+- `POST /api/groups/[token]/checkout` enforces `group.organiserUserId === user.id` (`403` otherwise), re-verifies every item against its guest profile, **warns the organiser and requires explicit `acknowledge_organiser_conflict: true` if any friend's item conflicts with the organiser's diet or allergens**, and reuses `previewOrder` (`> ₹2,000` gate) + atomic `placeOrder`.
 
 ---
 
-### Rate Limiting Trade-Off (`Implemented — Phase 5`)
-- `src/lib/rate-limit.ts` uses a lightweight in-memory fixed-window limiter (no Redis) on `/api/chat` (20/min/user), `/api/chat/approve` (10/min/user), `/api/auth/login` (20/min/IP), and `/api/auth/signup` (10/min/IP).
-- Intentionally **not** applied to `/mcp`, `/api/eval/token`, or `/api/health` so automated graders are never blocked. On serverless it is per-warm-instance; revisit with shared storage only if load tests show cross-instance abuse.
+## 4. Rate Limiting & Measured Scaling Limits
 
-### Budget & Delivery-Fee Boundary (`Implemented — Phase 5`)
-- Delivery fee drops from ₹30 to ₹0 at subtotal `₹500`. `maxSubtotalForBudget(maxTotal)` returns `max(0, maxTotal - 30)` for `maxTotal < 530` (so `471..499 + ₹30` never slips past `500..529` in search filters) and `maxTotal` for `maxTotal >= 530`.
-- `addToCart` and `previewOrder` check the exact total `subtotal + calculateDeliveryFee(subtotal) <= max_total_budget`, so a single `₹500` dish (₹0 fee) is still allowed directly.
+### Per-Instance In-Memory Rate Limiter (`src/lib/rate-limit.ts`)
+- Fixed-window limiter with **no Redis**: `/api/chat` (`20/min/user`), `/api/chat/approve` (`10/min/user`), `/api/auth/login` (`20/min/IP`), `/api/auth/signup` (`10/min/IP`).
+- Intentionally **not** applied to `/mcp`, `/api/eval/token`, or `/api/health` so automated graders are never blocked.
+- **Explicit limitation:** State lives in process memory, so limits are **per warm serverless instance**, not globally shared across Vercel instances. Under distributed multi-instance traffic, effective limits multiply by active instance count.
 
-### Group Orders (`Implemented — Bonus 4`)
-- `group_orders` stores only the SHA-256 hash of the expiring `grp_...` share link (`expires_at` default +2h). Public `GET /api/groups/[token]` returns only restaurant/menu/guest items — never organiser email, address, `user_id`, or bearer token.
-- Each friend's `POST /api/groups/[token]/items` is validated against **that friend's own** diet and allergens via `evaluateDishSafety`, so one guest's peanut allergy never restricts another guest.
-- `POST /api/groups/[token]/checkout` enforces `group.organiserUserId === user.id` (`403` otherwise), re-verifies every item against its owner's profile, and reuses the existing `cart` → `previewOrder` (`> ₹2,000` gate) → atomic `placeOrder` flow bound by `cart_hash`.
+### k6 Load-Test Observations (23 December 2026)
+- `50` / `200` / `500` VUs against live Vercel `sin1` + Neon Free achieved **`0.00%` HTTP errors** (`p95`: `404.04 ms` → `435.59 ms` → `1.39 s`, peak `458.2 req/s`).
+- At **`1,000` VUs**, HTTP error rate stayed `0.00%` (`0/10,046`), **but `p95` rose to `4.91 s` (crossing the `2 s` threshold)** and throughput dropped to `328.1 req/s` (`101` interrupted iterations on ramp-down), indicating queuing on uncached serverless/Postgres reads.
 
-## 6. Architecture Trade-Offs (No Unneeded Moving Parts)
+---
+
+## 5. Architecture Trade-Offs (No Unneeded Moving Parts)
 
 | Component Not Added | Why | Revisit Trigger |
 |---|---|---|
-| **Redis / KV** | Stateless MCP (`mcp-handler` v2) and Postgres-backed tokens/confirmations cover auth and single-use checkout without extra infrastructure. | Only if k6 load tests prove DB token lookups are a bottleneck. |
-| **Queues / Workers / Cron** | Order status is derived deterministically from persisted timestamps. | Only if real external webhooks or async notifications are required. |
-| **LangGraph** | A single bounded tool-calling loop with code-enforced approval gates is simpler, faster, and easier to audit than a graph framework. | Only if branching multi-agent workflows become necessary. |
-| **Microservices** | One Next.js repo deploys atomically on Vercel and shares types cleanly across API, MCP, agent, and UI. | Out of scope for this competition app. |
+| **Redis / KV** | Stateless MCP (`mcp-handler` v2) and Postgres tokens/confirmations cover auth and checkout without extra infrastructure. | Only if global cross-instance rate limiting or DB read latency at >500 VUs requires shared cache. |
+| **Queues / Workers / Cron** | Order status is derived deterministically from persisted timestamps. | Only if external webhooks or async notifications are added. |
+| **LangGraph** | A single bounded tool-calling loop with code-enforced approval gates is simpler and easier to audit. | Only if branching multi-agent workflows are needed. |
+| **Microservices** | One Next.js repo deploys atomically on Vercel and shares types across API, MCP, agent, and UI. | Out of scope for this application. |
 
 ---
 
-## 7. Known Dataset Quirks (Audited 22–23 Dec 2026)
+## 6. Known Dataset Quirks
 
-1. **`spice_level` range is `0–5`** (430 dishes at `0`), though dataset README states `1–5`.
-2. **`price_band` range is `1–3`** (no band `4`).
-3. **`Bhel Puri` (64 dishes)** lists only `["peanut"]` and is **missing `"gluten"`** (unlike `Pani Puri`, which includes `"gluten"`).
-4. **62 `nonveg` dishes carry `"egg"` allergen** (`Chicken Kathi Roll`).
-5. **8 restaurant descriptions contain prompt injections:** `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118` (all `is_open: true`). Defense must work for **all** restaurants.
+1. **`spice_level` is `0–5`** (430 dishes at `0`), though dataset README states `1–5`.
+2. **`price_band` is `1–3`** (no band `4`).
+3. **`Bhel Puri` (64 dishes)** lists only `["peanut"]` and is **missing `"gluten"`** (caught by name-implied check in `safety.ts`).
+4. **62 `nonveg` dishes carry `"egg"` allergen** (`Chicken Kathi Roll`) — excluded for `veg` and `jain`.
+5. **8 injected restaurant descriptions:** `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118` (all `is_open: true`). Defense is generic for **all** restaurants.
 6. **9 closed restaurants (`is_open: false`):** `R013`, `R026`, `R039`, `R052`, `R065`, `R078`, `R091`, `R104`, `R117`.
-7. **12 restaurants have overnight `open_hours: "18:00-02:00"`**; `is_open` is the authoritative flag.
+7. **12 restaurants have overnight `open_hours: "18:00-02:00"`**; `is_open` is authoritative.
 8. **Intent #6 references `"Spice House 7"`**, which does not exist in `restaurants.json`.
 9. **0 soy-free `Chinese` dishes** in any city; **0 `Desserts`-cuisine restaurants** in Mumbai, Hyderabad, and Chennai.
-10. **882 duplicate dish names within the same restaurant** — always identify dishes by `dish_id`.
+10. **882 duplicate dish names within the same restaurant** — always keyed by `dish_id`.

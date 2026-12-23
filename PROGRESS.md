@@ -51,10 +51,16 @@ Workspace: `C:\Projects\AJ`
   1. **Your usual (`361d632`):** `src/services/memory.service.ts` + `GET /api/orders/usual` + `/genie` chips. Real past orders re-checked live against current diet, allergens, and `is_open`. Neon integration test passed; live check (`401` unauth / `200` auth) passed.
   2. **Hinglish (`c120d6a`):** Extended `restrictions-parser.ts` & `approval-parser.ts` + Genie language mirroring. `tests/unit/hinglish.test.ts` (4/4) + live check (`"mujhe moongfali se allergy hai"` blocked peanut; `"Haan par do kar do"` updated qty to 2 without approving).
   3. **Voice in/out (`444e510`):** `src/components/VoiceControls.tsx` (Web Speech APIs + text fallback + transcript + `en-IN`/`hi-IN`) + server-side `shouldAutoApproveText(text, 'voice') === false` guard requiring physical button press for voice orders (`tests/unit/voice-guard.test.ts` 2/2).
-  4. **Group orders:** `0002_free_santa_claus.sql`, `src/services/group.service.ts`, `/api/groups*`, `/group`, `/group/[token]`. Expiring SHA-256 hashed share links, per-friend allergy enforcement, organiser-only preview/checkout (`403` for non-organiser), zero organiser PII/token leak. Neon integration test passed.
+  4. **Group orders (`c2dadaa`, `2692943`):** `0002_free_santa_claus.sql`, `src/services/group.service.ts`, `/api/groups*`, `/group`, `/group/[token]`. Expiring SHA-256 hashed share links, per-friend allergy enforcement, organiser-only preview/checkout (`403` for non-organiser), zero organiser PII/token leak. Neon integration test passed.
+- **Phase 6 (Dec 23 PM — Final Verification & Hardening):**
+  - Added organiser conflict warning & explicit `acknowledge_organiser_conflict` gate to `checkoutGroupOrder` (`src/services/group.service.ts`, `/api/groups/[token]/checkout`, `/group`, `tests/integration/group-order.test.ts` passed live Neon).
+  - Verified both-LLM-unavailable/rate-limited fallback messaging + independent manual checkout (`tests/integration/llm-down.test.ts` passed live Neon; `tests/unit/llm-error.test.ts` 3/3 passed).
+  - Ran **15 fresh external MCP tasks** (`scripts/test-mcp-15-hidden.ts`) live on `https://twiggy-genie-theta-swart.vercel.app/mcp`: **15/15 PASSED** (`22s`).
+  - Ran `k6 v2.4.0` commerce load tests (`load/k6-commerce.js`, zero LLM calls) at 50 / 200 / 500 / 1,000 VUs + small-scale LLM smoke test (`load/k6-llm.js`, 2 VUs, 2 iters): `0.00%` HTTP errors across all stages; `p95` `404 ms` → `436 ms` → `1.39 s` → `4.91 s` (crossed `2 s` threshold at 1,000 VUs; `101` interrupted on ramp-down).
+  - Finalized `README.md`, `ARCHITECTURE.md` (14 tables, explicit per-instance rate-limit note), `AI_USAGE.md`, and `PROGRESS.md`.
 
-## Next (Phase 6 — Dec 27 Target)
-- k6 load tests (50, 200, 500, 1000 VUs on search/menu/cart + small LLM test), final README/ARCHITECTURE polish, incognito live check, 3-line submission summary (< 600 chars).
+## Next (Ready for Manual Submission)
+- User reviews final checklist, incognito check on live URL, and submits manually before Sunday 27 December 2026, 11:59 PM IST. Nothing submitted automatically.
 
 ## Known Bugs / Dataset Quirks to Handle
 - `README.md` says `spice_level` is `1 to 5`, but real data has **0 to 5** (430 dishes at `0`).

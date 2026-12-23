@@ -39,6 +39,12 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Bonus 2 (`Hinglish`): extended parsers + reply mirroring; verified `"mujhe moongfali se allergy hai"` blocks peanut and `"Haan par do kar do"` does not approve (`tests/unit/hinglish.test.ts` + live check).
   - Bonus 3 (`Voice in/out`): `VoiceControls.tsx` (Web Speech APIs + text fallback + transcript) + `shouldAutoApproveText(text, 'voice') === false` server guard (`tests/unit/voice-guard.test.ts`).
   - Bonus 4 (`Group orders`): `0002_free_santa_claus.sql`, `group.service.ts`, `/api/groups*`, `/group`, `/group/[token]` with hashed share links, per-friend allergy checks, organiser-only approval, zero organiser token leak (`tests/integration/group-order.test.ts`).
+- **2026-12-23 (Phase 6 — Final Hardening, 15 MCP Tasks, k6 Load Tests & Docs):**
+  - Added organiser diet/allergen conflict warning & explicit `acknowledge_organiser_conflict` gate to group checkout (plus `orgConflictAcked` UI state reset).
+  - Verified LLM-down / rate-limit behavior (`tests/integration/llm-down.test.ts` + exported `formatProviderError` unit test `tests/unit/llm-error.test.ts`).
+  - Ran 15 fresh external MCP tasks live (`scripts/test-mcp-15-hidden.ts`: `15/15` passing).
+  - Downloaded portable `k6 v2.4.0` after `winget` MSI stalled silently, ran 50/200/500/1,000 VU commerce read load stages + 2-VU LLM smoke test, and recorded honest numbers (including 1,000 VU p95 threshold crossing and Stage 2 initial TCP blip).
+  - Rewrote `README.md` & `ARCHITECTURE.md` with accurate current state (14 tables, per-instance rate-limit note, honest metrics), scanned full git history for secrets, and drafted the 3-line summary.
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.

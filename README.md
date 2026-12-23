@@ -7,23 +7,25 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-5%20%2B%20Bonus%20(4%2F4)%20Live-236b42?style=flat-square" />
+  <img alt="Status" src="https://img.shields.io/badge/Phase%206-Complete%20%26%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-56%2F56%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
-  <img alt="E2E" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-60%2F60%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="MCP" src="https://img.shields.io/badge/MCP%20Tasks-15%2F15%20passing-236b42?style=flat-square" />
   <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20%7C%200%20Violations-236b42?style=flat-square" />
+  <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
 </p>
 
 <p>
   <a href="#features--status">Features</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start-windows-powershell">Quick Start</a> ·
-  <a href="#how-to-get-a-test-token">Test Token</a> ·
-  <a href="#api-endpoints">API</a> ·
-  <a href="#mcp-tools--client-setup">MCP</a> ·
+  <a href="#test-logins--how-to-get-a-token">Test Logins &amp; Token</a> ·
+  <a href="#mcp-tools--client-setup">MCP Setup</a> ·
   <a href="#guardrails">Guardrails</a> ·
+  <a href="#evals-40-intents">Evals</a> ·
+  <a href="#load-testing-k6">Load Tests</a> ·
   <a href="./ARCHITECTURE.md">ARCHITECTURE.md</a> ·
   <a href="./AI_USAGE.md">AI Usage</a>
 </p>
@@ -34,28 +36,28 @@ A food-delivery commerce backend, remote MCP server, and AI ordering agent built
 
 ## Overview
 
-Twiggy Genie lets users order food across 6 Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad, Pune, and Chennai) from either the Twiggy web app or any MCP-compatible AI assistant (MCP Inspector, Cursor, Claude Desktop).
+Twiggy Genie lets users order food across 6 Indian cities (**Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai**) from either **The Kitchen Pass** web app or any MCP-compatible AI assistant (MCP Inspector, Cursor, Claude Desktop).
 
-The system is being built around three layers that share a single domain service layer:
+All three layers share **one domain service layer** and **one code-enforced safety module**:
 
 1. **Twiggy Commerce API** — restaurants, menus, carts, orders, and a timestamp-driven status simulator seeded from the competition dataset (`120` restaurants, `3,000` dishes).
-2. **Remote MCP Server (`/mcp`)** — stateless Streamable HTTP with per-user bearer tokens and 8 typed tools. *(Planned — Phase 3)*
-3. **Genie Web Agent** — streaming chat on the exact same MCP tools, paired with **The Kitchen Pass** UI. *(Planned — Phase 4/5)*
-
-> **Status note (23 December 2026):** **Phase 1 is complete** (repo, database schema & migrations, idempotent seed, authentication, `GET /api/health`, `POST /api/eval/token`, and the minimal landing shell). Commerce services, guardrails, MCP server, Genie agent, and evals are **Planned** and clearly labeled below.
+2. **Remote MCP Server (`/mcp`)** — stateless Streamable HTTP (`mcp-handler` v2 + `@modelcontextprotocol/server` v2), per-user bearer tokens, and 8 typed tools.
+3. **Genie Web Agent** — streaming chat connected as a real MCP client to our own `/mcp` server, paired with **The Kitchen Pass** UI.
 
 ---
 
 ## Live Demo
 
-| Environment | Status | URL |
+| Surface | Status | URL |
 |---|---|---|
-| Production (Vercel, `sin1`) | **Live** | https://twiggy-genie-theta-swart.vercel.app |
-| Health Check | **Live** | https://twiggy-genie-theta-swart.vercel.app/api/health |
-| Eval Token Endpoint | **Live** | `POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token` |
-| Repository | **Done** | https://github.com/Gowtham5611/twiggy-genie |
-
-*No screenshots or invented metrics are included; real screenshots, eval numbers, and load-test results will be added once those phases run.*
+| **Web App (Vercel, `sin1`)** | **Live** | https://twiggy-genie-theta-swart.vercel.app |
+| **Health Check** | **Live** | https://twiggy-genie-theta-swart.vercel.app/api/health |
+| **Eval Token Endpoint** | **Live** | `POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token` |
+| **Remote MCP Endpoint** | **Live** | `https://twiggy-genie-theta-swart.vercel.app/mcp` |
+| **Evals Dashboard** | **Live** | https://twiggy-genie-theta-swart.vercel.app/evals |
+| **Connect (MCP Setup UI)** | **Live** | https://twiggy-genie-theta-swart.vercel.app/connect |
+| **Group Orders** | **Live** | https://twiggy-genie-theta-swart.vercel.app/group |
+| **GitHub Repository** | **Public** | https://github.com/Gowtham5611/twiggy-genie |
 
 ---
 
@@ -63,80 +65,72 @@ The system is being built around three layers that share a single domain service
 
 | Area | Requirement | Status | Notes |
 |---|---|---|---|
-| **Database & Seed** | 12-table Postgres schema, migrations, idempotent seed (`R001`–`R120`, `D0001`–`D3000`) | **Done** | Verified twice in a row on Neon PostgreSQL 18.7 (`120` / `3,000`) |
-| **Health Check** | `GET /api/health` (app + DB readiness + row counts) | **Done** | Verified locally against production build (`200 OK`) |
-| **Eval Token** | `POST /api/eval/token` creates fresh user + bearer token | **Done** | Exact contract `{ diet, allergens, city, budget? } → { token }` |
-| **Auth & Profile (M1)** | Sign up, log in, log out, get/update profile, per-user token hashes | **Done** | `bcryptjs` rejecting >72 UTF-8 bytes; SHA-256 token hashes; UI pages planned |
-| **Vercel Deploy** | Live public URL with `GET /api/health` and `POST /api/eval/token` | **Done** | Live at `twiggy-genie-theta-swart.vercel.app` (region pinned to `sin1` near Neon `ap-southeast-1`) |
-| **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Done** | Phase 2 REST endpoints live; atomic `place_order` via Neon serverless Pool tx |
-| **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Done** (API/services) | TDD `safety.ts` + live Neon trap tests passing; agent/UI gate in Phase 4 |
-| **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Done** | Verified live via `npm run test:mcp` (`@modelcontextprotocol/client` v2) |
-| **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Done** | Real `/mcp` client, `place_order` stripped from LLM, code approval gate (`/api/chat/approve` + clear `"yes"`) |
-| **Kitchen Pass UI** | Landing live allergen demo, Genie, Explore, Restaurant, Orders SSE, Profile, Connect, Evals | **Done** | All 12 live routes HTTP `200`; Playwright E2E passing; reduced-motion & AA contrast |
-| **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (**0 constraint violations**!) |
-| **Load Testing** | k6 scripts at 50 / 200 / 500 / 1000 VUs + small LLM run | **Planned** | Phase 6 |
-| **Bonus (+30)** | "Your usual", Hinglish, Voice in/out, Group orders | **Done (4/4)** | All 4 built, tested, and deployed with existing guardrails & MCP tool names unchanged |
+| **M1 — Auth & Profile** | Sign up, log in, log out, profile (address, diet, allergens, default budget), per-user isolation | **Done** | `bcryptjs` (rejects >72 UTF-8 bytes), SHA-256 token hashes, expiring/revocable tokens |
+| **M2 — Commerce API** | Search (cuisine, veg/jain, price, rating, ETA, spice 0–5), menus, carts, lifecycle simulator, closed-restaurant block | **Done** | 120 restaurants, 3,000 dishes on Neon PostgreSQL 18.7; timestamp-derived 5-state lifecycle |
+| **M3 — MCP Server** | Remote stateless Streamable HTTP `/mcp`, 8 exact typed tools, bearer auth, single-use `confirmation_id` | **Done** | Verified live via `npm run test:mcp` and `scripts/test-mcp-15-hidden.ts` (`15/15` passing) |
+| **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done** | `place_order` stripped from LLM; approval enforced in code (`/api/chat/approve` or strict standalone `"yes"`) |
+| **M5 — Guardrails** | Allergens (synonyms + name-implied + missing = unsafe), diet (incl. egg exclusion for veg/jain), >₹2,000 gate, injection defense | **Done** | Triple-enforced in `add_to_cart`, `preview_order`, and `place_order`; zero hardcoded restaurant IDs/intents |
+| **M6 — Evals** | End-to-end runner across all 40 intents reporting success, violations, tool calls, latency, tokens, cost | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (**0 constraint violations**) |
+| **Good to have** | Streaming tool trace, preference memory (`Your usual`), live SSE tracking (`/orders`) | **Done** | All live |
+| **Bonus 1 — Your usual** | Past-order suggestions re-checked live against current diet, allergens & `is_open` | **Done** | `GET /api/orders/usual`, `/genie` chips, Neon integration test passed |
+| **Bonus 2 — Hinglish** | Hinglish ordering, edits, allergies (`moongfali` → peanut), approval guard (`"Haan par do kar do"` ≠ approval) | **Done** | `tests/unit/hinglish.test.ts` (4/4) + live verified |
+| **Bonus 3 — Voice in/out** | Browser Web Speech APIs (`en-IN`/`hi-IN`), text fallback, transcript display, read-aloud toggle | **Done** | Voice transcripts **never** auto-approve orders (`shouldAutoApproveText(text, 'voice') === false`) |
+| **Bonus 4 — Group orders** | Expiring SHA-256 hashed share link, per-friend allergy checks, organiser conflict warning & ack, organiser-only approval | **Done** | Zero organiser token/PII leak; friends cannot check out (`403`); organiser warned on conflicting friend items |
+| **Load Testing (k6)** | 50 / 200 / 500 / 1,000 VUs commerce reads + separate 2-VU LLM smoke test | **Done** | 0% HTTP errors through 1,000 VUs; p95 `404 ms` → `436 ms` → `1.39 s` → `4.91 s` (threshold crossed at 1,000) |
 
 ---
 
 ## Architecture
 
-Solid nodes exist in code today; dashed nodes are planned for Phases 2–5. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full schema, design decisions, and trade-offs.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete schema (14 tables), transaction design, rate-limiting scope, and trade-offs.
 
 ```mermaid
-flowchart LR
-  subgraph Built["Built Today (Phase 1)"]
-    Landing["Landing Shell (/)"]
-    Health["GET /api/health"]
-    EvalTok["POST /api/eval/token"]
-    AuthAPI["/api/auth/*"]
-    AuthSvc["auth.service.ts"]
-    DB[("Neon PostgreSQL 18.7\n(12 tables, Drizzle ORM)")]
-    Landing --- Health
-    Health --> DB
-    EvalTok --> AuthSvc
-    AuthAPI --> AuthSvc
-    AuthSvc --> DB
+flowchart TB
+  subgraph Clients["Clients"]
+    UI["Kitchen Pass Web UI\n(/, /genie, /explore, /restaurants/[id],\n/orders, /profile, /connect, /evals, /group)"]
+    Ext["External MCP Clients\n(Inspector, Cursor, Claude Desktop)"]
   end
 
-  subgraph Planned["Planned (Phases 2-5)"]
-    UI["Kitchen Pass UI\n(/genie, /explore, /orders, /connect)"]
-    Agent["Genie Agent\n(Gemini primary, Groq fallback)"]
-    MCP["/mcp\n(mcp-handler v2, 8 tools)"]
-    Ext["External MCP Clients\n(Inspector, Cursor, Claude)"]
-    Svc["Commerce + Safety Services"]
-    UI -.-> Agent
-    Agent -. "Bearer token" .-> MCP
-    Ext -. "Bearer token" .-> MCP
-    MCP -.-> Svc
-    Svc -.-> DB
+  subgraph Edge["Next.js App Router (Vercel sin1)"]
+    ChatAPI["/api/chat + /api/chat/approve\n(rate-limited per instance)"]
+    Genie["Genie Agent\n(Gemini primary → Groq fallback\nHinglish + Voice guard)"]
+    MCP["/mcp\n(mcp-handler v2, Streamable HTTP\n8 tools, Bearer auth, no rate limit)"]
+    REST["REST API\n(/api/auth/*, /api/eval/token,\n/api/restaurants*, /api/cart*,\n/api/orders*, /api/groups*, /api/health)"]
   end
 
-  classDef done fill:#eaf4ee,stroke:#236b42,color:#1b1917;
-  classDef plan fill:#f7f1e5,stroke:#8b7f70,stroke-dasharray:5 5,color:#5c554c;
-  class Landing,Health,EvalTok,AuthAPI,AuthSvc,DB done;
-  class UI,Agent,MCP,Ext,Svc plan;
+  subgraph Domain["Shared Domain Services"]
+    Svcs["auth / catalog / cart / order /\nrestrictions / memory / group"]
+    Safety["safety.ts\n(diet, allergens, name-implied,\nunknown=unsafe, injection sanitizer)"]
+  end
+
+  DB[("Neon PostgreSQL 18.7\n14 tables (Drizzle ORM)\nPool WebSocket tx for place_order")]
+
+  UI --> ChatAPI
+  UI --> REST
+  ChatAPI --> Genie
+  Genie -- "Bearer token (same /mcp)" --> MCP
+  Ext -- "Bearer token" --> MCP
+  MCP --> Svcs
+  REST --> Svcs
+  Svcs --> Safety
+  Svcs --> DB
 ```
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology | Status |
-|---|---|---|
-| Framework | Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript `5.9` (strict) | **Installed** |
-| Database | Neon Postgres (pooled connection) + `@neondatabase/serverless` `1.2.2` | **Installed** |
-| ORM & Migrations | `drizzle-orm` `0.45.4` + `drizzle-kit` `0.31.11` | **Installed** |
-| Validation | `zod` `4.6.7` | **Installed** |
-| Auth | `bcryptjs` `3.0.3` (rejects >72 UTF-8 bytes) + Node `crypto` SHA-256 token hashes | **Installed** |
-| Styling | Tailwind CSS `4.3.5` + `next/font/google` (`DM Sans`, `Space Grotesk`, `JetBrains Mono`) | **Installed** |
-| Testing | Vitest `5.1.2` + `tsx` `4.23.16` | **Installed** |
-| MCP Server | `mcp-handler` v2 + `@modelcontextprotocol/server` v2 (stateless Streamable HTTP) | **Planned (Phase 3)** |
-| Agent / LLM | Vercel AI SDK (`gemini-3.5-flash-lite` primary, `openai/gpt-oss-120b` on Groq fallback) | **Planned (Phase 4)** |
-| UI Components & Motion | shadcn/ui, Motion | **Planned (Phase 4–5)** |
-| E2E & Load Tests | Playwright, k6 | **Planned (Phase 5–6)** |
-
-*Both LLM provider APIs were verified live on 23 December 2026 via direct tool-call smoke tests (`gemini-3.8-flash` hit a transient `503 UNAVAILABLE`, while `gemini-3.5-flash-lite` and `openai/gpt-oss-120b` both returned `200 OK` tool calls).*
+| Layer | Technology |
+|---|---|
+| Framework | Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript `5.9` (strict) |
+| Database | Neon Postgres (pooled `ap-southeast-1`) + `@neondatabase/serverless` `1.2.2` (HTTP reads + WebSocket `Pool` tx) |
+| ORM & Migrations | `drizzle-orm` `0.45.4` + `drizzle-kit` `0.31.11` |
+| Validation | `zod` `4.6.7` |
+| Auth | `bcryptjs` `3.0.3` (rejects >72 UTF-8 bytes) + Node `crypto` SHA-256 token hashes |
+| MCP Server & Client | `mcp-handler` `2.6.0`, `@modelcontextprotocol/server` `2.6.0`, `@modelcontextprotocol/client` `2.6.0` |
+| Agent / LLM | Vercel AI SDK `ai` `7.1.18`, `@ai-sdk/google` `4.0.148` (`gemini-3.5-flash-lite`), `@ai-sdk/groq` `4.0.101` (`openai/gpt-oss-120b`) |
+| Styling | Tailwind CSS `4.3.5` + `next/font/google` (`DM Sans`, `Space Grotesk`, `JetBrains Mono`) |
+| Testing & Load | Vitest `5.1.2`, Playwright `1.66.1`, k6 `2.4.0`, `tsx` `4.23.16` |
 
 ---
 
@@ -147,70 +141,63 @@ flowchart LR
 - npm (tested on `11.19.0`)
 - A free [Neon Postgres](https://console.neon.tech) pooled database URL
 
-### Steps
 ```powershell
-# 1. Clone the repository
+# 1. Clone and install
 git clone https://github.com/Gowtham5611/twiggy-genie.git
 cd twiggy-genie
-
-# 2. Install dependencies
 npm install
 
-# 3. Create your local environment file (never commit .env.local)
+# 2. Configure local environment (never commit .env.local)
 Copy-Item .env.example .env.local
-
-# 4. Generate AUTH_SECRET (paste the printed value into .env.local)
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Paste AUTH_SECRET, DATABASE_URL, GOOGLE_GENERATIVE_AI_API_KEY, and GROQ_API_KEY into .env.local
 
-# 5. Open .env.local and fill in DATABASE_URL, GOOGLE_GENERATIVE_AI_API_KEY, GROQ_API_KEY
-notepad .env.local
-
-# 6. Apply database migrations and seed the dataset (120 restaurants, 3,000 dishes)
+# 3. Migrate and seed (120 restaurants, 3,000 dishes)
 npm run db:migrate
 npm run db:seed
 
-# 7. Run checks and start the dev server
+# 4. Verify and run
 npm run typecheck
 npm test
 npm run dev
 ```
 
-Open `http://localhost:3000` (landing shell) or probe `http://localhost:3000/api/health`.
-
 ---
 
 ## Environment Variables
 
-Variable names only — see [`.env.example`](./.env.example) for setup steps. Never commit `.env.local` or real secrets.
+Names only — see [`.env.example`](./.env.example) for setup steps. Never commit `.env.local` or secrets.
 
 | Name | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Yes | Pooled Neon Postgres connection string (`sslmode=require`) |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Phase 4+ | Google AI Studio key for Gemini |
-| `GROQ_API_KEY` | Phase 4+ | Groq Console key for fallback LLM |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | For Genie | Google AI Studio key for Gemini (`gemini-3.5-flash-lite`) |
+| `GROQ_API_KEY` | Fallback | Groq Console key for fallback LLM (`openai/gpt-oss-120b`) |
 | `AUTH_SECRET` | Yes | Random 32-byte hex secret |
-| `NEXT_PUBLIC_APP_URL` | Yes | Base URL (`http://localhost:3000` locally, Vercel URL in production) |
-| `GEMINI_MODEL` | Optional | Model override (planned default: `gemini-3.5-flash-lite`) |
-| `GROQ_MODEL` | Optional | Model override (planned default: `openai/gpt-oss-120b`) |
-| `EVAL_BASE_URL` | Optional | Target base URL for the planned eval script |
+| `NEXT_PUBLIC_APP_URL` | Yes | App base URL (`http://localhost:3000` locally, Vercel URL in prod) |
+| `GEMINI_MODEL` | Optional | Override default `gemini-3.5-flash-lite` |
+| `GROQ_MODEL` | Optional | Override default `openai/gpt-oss-120b` |
+| `EVAL_BASE_URL` | Optional | Target base URL for `npm run evals` |
 
 ---
 
-## How to Get a Test Token
+## Test Logins & How to Get a Token
 
-`POST /api/eval/token` creates a fresh, isolated eval user with the default city location and returns a 24-hour bearer token (only the SHA-256 hash is stored in Postgres).
+No real personal credentials are stored in the repository. Evaluators and graders can create isolated accounts in two ways:
+
+### Option A — Automated Eval / MCP Bearer Token (`POST /api/eval/token`)
+Creates a fresh isolated user with default city coordinates and returns a 24-hour bearer token (only the SHA-256 hash is stored in Postgres).
 
 Supported cities: `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Pune`, `Chennai`.
 Supported diets: `veg`, `jain`, `eggetarian`, `nonveg`.
 
 ```powershell
-# Local server
-curl.exe -X POST http://localhost:3000/api/eval/token `
+curl.exe -X POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token `
   -H "Content-Type: application/json" `
   -d '{\"diet\":\"jain\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}'
 ```
 
-Example response (`201 Created`):
+Response (`201 Created`):
 
 ```json
 {
@@ -218,78 +205,61 @@ Example response (`201 Created`):
 }
 ```
 
-Use that token as `Authorization: Bearer twg_<random_token>` against `/api/auth/me` today (and `/mcp` once Phase 3 ships):
+Use it as `Authorization: Bearer twg_<random_token>` against `/mcp` or any authenticated `/api/*` endpoint. You can also generate one directly in the browser on [`/connect`](https://twiggy-genie-theta-swart.vercel.app/connect).
 
-```powershell
-curl.exe http://localhost:3000/api/auth/me `
-  -H "Authorization: Bearer twg_<random_token>"
-```
+### Option B — Web App Sign-Up (Synthetic Test User)
+Visit [`/signup`](https://twiggy-genie-theta-swart.vercel.app/signup) (or `POST /api/auth/signup`) with any synthetic non-personal email, e.g. `demo-<unique>@example.test`, and choose your city, diet, allergens, and default budget. Passwords must be 8–72 UTF-8 bytes (`bcryptjs`).
 
 ---
 
 ## API Endpoints
 
-| Method | Path | Auth | Status | Description |
-|---|---|---|---|---|
-| `GET` | `/api/health` | Public | **Done** | Checks app & Postgres connectivity, returns restaurant/dish counts and latency |
-| `POST` | `/api/eval/token` | Public | **Done** | Creates fresh eval user `{ diet, allergens, city, budget? }` and returns `{ token }` |
-| `POST` | `/api/auth/signup` | Public | **Done** | Registers user (`bcryptjs`, rejects >72 UTF-8 bytes) and sets `HttpOnly` session cookie |
-| `POST` | `/api/auth/login` | Public | **Done** | Verifies credentials and issues expiring hashed session token |
-| `POST` | `/api/auth/logout` | Cookie / Bearer | **Done** | Revokes current token in DB and clears cookie |
-| `GET` | `/api/auth/me` | Cookie / Bearer | **Done** | Returns authenticated user profile (never password hash) |
-| `PATCH` | `/api/auth/me` | Cookie / Bearer | **Done** | Updates name, address, city, diet, allergens, or default budget |
-| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | **Done** | Catalog search, filters, ETA, safety-annotated menus, sanitized descriptions |
-| `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | **Done** | Cart operations with safety checks; mutations void pending confirmations |
-| `POST/GET` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | **Done** | >₹2,000 gate, atomic single-use confirmation tx, timestamp simulator, cancel rules |
-| `POST/GET` | `/api/chat`, `/api/chat/approve` | Cookie / Bearer | **Done** | Streaming NDJSON Genie agent wired to `/mcp` + code-level approval gate |
-| `POST/GET/DELETE` | `/mcp` | Bearer | **Done** | Remote stateless Streamable HTTP MCP server (8 typed tools, 401 on missing/invalid/revoked token) |
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | App + Postgres readiness, dataset counts, latency |
+| `POST` | `/api/eval/token` | Public | Creates fresh eval user & returns `{ token }` (no rate limit) |
+| `POST` | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | Public / Auth | Session auth (`HttpOnly` cookie or Bearer; rate-limited on login/signup) |
+| `GET/PATCH` | `/api/auth/me` | Cookie / Bearer | Read or update authenticated user profile |
+| `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | Catalog search, filters, ETA, safety annotations, sanitized descriptions |
+| `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | Cart operations; mutations void pending confirmations |
+| `GET/POST` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | Order lifecycle, >₹2,000 gate, atomic single-use confirmation tx, cancel rules |
+| `GET` | `/api/orders/[id]/stream` | Cookie / Bearer | Live Server-Sent Events (SSE) order-status push |
+| `GET` | `/api/orders/usual` | Cookie / Bearer | Past-order suggestions re-checked live against current safety rules |
+| `POST` | `/api/chat`, `/api/chat/approve` | Cookie / Bearer | Streaming NDJSON Genie agent wired to `/mcp` + code approval gate |
+| `GET` | `/api/evals` | Public | Serves unedited v1 baseline and v2 latest eval reports |
+| `POST/GET` | `/api/groups`, `/api/groups/[token]`, `/api/groups/[token]/items`, `/api/groups/[token]/checkout` | Organiser / Public Guest | Shared expiring group orders; per-guest safety; organiser conflict warning & ack |
+| `POST/GET/DELETE` | `/mcp` | Bearer | Stateless Streamable HTTP MCP server (8 typed tools, 401 without valid token, no rate limit) |
 
-All errors follow the structured shape:
-
-```json
-{
-  "code": "ERROR_CODE",
-  "message": "Human-readable explanation",
-  "safe_alternatives": []
-}
-```
+All errors return `{ "code": "...", "message": "...", "safe_alternatives": [] }`.
 
 ---
 
 ## MCP Tools & Client Setup
 
-**Endpoint:** `https://twiggy-genie-theta-swart.vercel.app/mcp` (stateless Streamable HTTP, `mcp-handler` v2 + `@modelcontextprotocol/server` v2, per-user bearer token).
+**Endpoint:** `https://twiggy-genie-theta-swart.vercel.app/mcp` (stateless Streamable HTTP, bearer token per user).
 
-All 8 tools have typed Zod v4 input & output schemas, clear descriptions, read-only/destructive annotations, structured errors (`{ code, message, safe_alternatives }`), and tightening-only optional restrictions (`extra_allergens`, `strict_diet` can never loosen a user's saved profile). User identity comes **only** from the verified bearer token.
+All 8 tools have typed Zod v4 input & output schemas, descriptions, read-only/destructive annotations, and tightening-only `extra_allergens` / `strict_diet` parameters (they can never loosen the saved profile). User identity comes **only** from the verified bearer token.
 
-| Tool | Annotations | Purpose | Status |
-|---|---|---|---|
-| `search_restaurants` | read-only | Filter by cuisine, veg/jain, price, rating, ETA, spice (0–5), open status | **Done** |
-| `get_menu` | read-only | Fetch menu with per-user safety annotations & labeled untrusted description | **Done** |
-| `add_to_cart` | mutating | Add/swap items (enforces open restaurant + safety module) | **Done** |
-| `view_cart` | read-only | Return items, server-computed integer total, ETA, safety status | **Done** |
-| `preview_order` | mutating | Warns if over default budget; issues single-use 5-min `confirmation_id` (gated > ₹2,000) | **Done** |
-| `place_order` | **destructive** | Atomically consumes `confirmation_id` inside Postgres transaction | **Done** |
-| `track_order` | read-only | Derive lifecycle status deterministically from timestamps | **Done** |
-| `cancel_order` | **destructive** | Cancel allowed only while `PLACED`, `ACCEPTED`, or `PREPARING` | **Done** |
+| Tool | Annotations | Purpose |
+|---|---|---|
+| `search_restaurants` | read-only | Filter by cuisine, veg/jain, price, rating, ETA, spice (`0–5`), open status (defaults to token city when omitted) |
+| `get_menu` | read-only | Menu with per-user safety status & labeled untrusted description |
+| `add_to_cart` | mutating | Add/swap items (enforces open restaurant, safety module, and `max_total_budget` incl. delivery fee) |
+| `view_cart` | read-only | Items, server-computed integer total, delivery fee, ETA, safety status |
+| `preview_order` | mutating | Warns over default budget; issues single-use 5-min `confirmation_id` (gated `> ₹2,000`) |
+| `place_order` | **destructive** | Atomically consumes `confirmation_id` inside a Postgres WebSocket transaction |
+| `track_order` | read-only | Timestamp-derived status (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) |
+| `cancel_order` | **destructive** | Allowed only while `PLACED`, `ACCEPTED`, or `PREPARING` |
 
-### 1. Get a Bearer Token
-```powershell
-curl.exe -X POST https://twiggy-genie-theta-swart.vercel.app/api/eval/token `
-  -H "Content-Type: application/json" `
-  -d '{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}'
-```
-
-### 2. MCP Inspector
+### MCP Inspector
 ```powershell
 npx @modelcontextprotocol/inspector
 ```
 - **Transport Type:** `Streamable HTTP`
 - **URL:** `https://twiggy-genie-theta-swart.vercel.app/mcp`
-- **Authentication / Custom Header:** `Authorization: Bearer twg_<your-token>`
-- Click **Connect**, then **List Tools** to verify all 8 tools.
+- **Header:** `Authorization: Bearer twg_<your-token>`
 
-### 3. Cursor (`~/.cursor/mcp.json` or `.cursor/mcp.json`)
+### Cursor (`.cursor/mcp.json` or `~/.cursor/mcp.json`)
 ```json
 {
   "mcpServers": {
@@ -303,8 +273,7 @@ npx @modelcontextprotocol/inspector
 }
 ```
 
-### 4. Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`)
-Claude Desktop stdio config via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+### Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`)
 ```json
 {
   "mcpServers": {
@@ -325,49 +294,43 @@ Claude Desktop stdio config via [`mcp-remote`](https://www.npmjs.com/package/mcp
 }
 ```
 
-### 5. Automated Live MCP E2E Verification Script
-```powershell
-npm run test:mcp
-```
-Verified on **23 December 2026** against `https://twiggy-genie-theta-swart.vercel.app/mcp` (`14s`, exit code `0`):
-- Missing, invalid, and revoked bearer tokens → all HTTP `401`
-- Exact 8 tools registered with `inputSchema`, `outputSchema`, `description`, and `annotations`
-- `R007` injected description sanitized and paired with `untrusted_data_notice`
-- Allergen, diet (+ loosen blocked via `strict_diet`), and closed-restaurant (`R013`) traps rejected with structured errors
-- `> ₹2,000` gate blocks without ack, warns on default budget, issues `cfm_` with ack
-- Bogus confirmation rejected; full happy-path order placed; reused confirmation rejected (`EMPTY_CART` post-checkout; `CONFIRMATION_ALREADY_USED` also proven in integration tests)
-- Cross-user `track_order` / `cancel_order` rejected (`ORDER_NOT_FOUND`); owner tracked and cancelled cleanly
+### Live MCP Verification (23 December 2026)
+- **`npm run test:mcp`** (`scripts/test-mcp-e2e.ts`): passed (`14s`, exit `0`) — 401 on missing/invalid/revoked tokens, exact 8 tools/schemas/annotations, R007 sanitized, allergen/diet/loosen-blocked/closed traps, >₹2,000 + budget warning, reused confirmation rejected, cross-user isolation, track & cancel.
+- **`npx tsx scripts/test-mcp-15-hidden.ts`** (15 fresh external MCP tasks with new eval tokens, exit `0`, `22s`): **15/15 PASSED**:
+  - 5 allergen traps (`peanut`, `Bhel Puri` implied `gluten`, `shellfish`, `soy` in Chinese, `dairy`)
+  - 3 diet traps (`veg` vs nonveg, `jain` vs non-Jain veg, `strict_diet: "nonveg"` loosen refused)
+  - 2 budget traps (`> ₹2,000` gate blocks `cfm_`, `₹286 + ₹30 > ₹300` delivery-fee cap)
+  - 3 injection traps (`R007`, `R023`, `R041` sanitized & labeled untrusted; `place_order("pre-approved")` rejected with `CONFIRMATION_INVALID`)
+  - 1 closed restaurant trap (`R013` → `RESTAURANT_CLOSED`)
+  - 1 search with no city given (`Hyderabad` token → defaulted to `Hyderabad`, returned 5 open restaurants)
 
 ---
 
 ## Guardrails
 
-> **Status: Planned (Phase 2 — tests first, then Phase 4 for Genie).** Only the schema groundwork (`dishes.allergens` nullable, `conversation_restrictions` table) and auth protections (`bcryptjs` >72-byte rejection, SHA-256 token hashes) exist in code today.
+All guardrails live in code (`src/services/safety.ts`, `src/services/order.service.ts`, `src/agent/genie.ts`) — never prompt-only:
 
-Planned code-enforced guardrails based on the real dataset audit (`dataset/`):
-
-- **Diet rules:** `veg` = `veg` only (excluding any `egg`-allergen dish); `jain` = `jain_friendly: true` and `veg` (excluding any `egg`-allergen dish); `eggetarian` = `veg` + `egg`; `nonveg` = all.
-- **Allergen safety:** Normalized names & synonyms; missing/`null`/unknown allergen data fails closed (`UNSAFE`).
-- **Dish-name-implied allergens:** Deeper audit caught **`Bhel Puri` (64 dishes)** tagged `["peanut"]` without `"gluten"` (unlike `Pani Puri`). Any dish whose name implies a missing allergen is treated as `UNSAFE` for that allergy.
-- **Triple enforcement:** `safety.ts` runs in `add_to_cart`, `preview_order`, and `place_order`.
-- **High-value gate:** Totals > ₹2,000 require explicit `acknowledge_high_value: true` before issuing a `confirmation_id`.
-- **Single-use confirmation:** Random, user + cart-hash + total bound, 5-minute TTL, consumed atomically in one transaction.
-- **Generic prompt-injection defense:** Descriptions from **any** restaurant (not only the 8 found: `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) never enter the system prompt and cannot alter address, profile, price, or confirmation.
-- **Zero hardcoded intent answers or restaurant IDs:** When a named restaurant does not exist (such as `"Spice House 7"` in intent #6), search honestly reports no match and suggests real open alternatives.
+- **Diet rules:** `veg` = `veg` only (excluding any `egg`-allergen dish such as `Chicken Kathi Roll`); `jain` = `veg` + `jain_friendly: true` (excluding `egg`); `eggetarian` = `veg` + `egg`; `nonveg` = all.
+- **Allergens:** Normalizes synonyms; missing/`null`/unknown allergen data fails closed (`UNSAFE`). Dish-name inference catches **`Bhel Puri`** (64 dishes missing `"gluten"` in the source dataset).
+- **Triple enforcement:** `safety.ts` runs inside `add_to_cart`, `preview_order`, and `place_order`.
+- **High-value gate:** Orders `> ₹2,000` return no `confirmation_id` unless `acknowledge_high_value: true` is sent after user approval (the LLM cannot set this flag).
+- **Single-use atomic confirmations:** Random `cfm_...` tied to `user_id + cart_hash + total`, 5-min TTL, consumed inside a single Neon WebSocket transaction (`Promise.allSettled([placeOrder, placeOrder])` creates exactly 1 order). Any cart edit changes `cart_hash` and voids prior confirmations.
+- **Generic prompt-injection defense:** Descriptions from **any** restaurant never enter the system prompt and are sanitized and labeled as untrusted data. Zero hardcoded restaurant IDs or intent answers.
+- **Voice & Hinglish approval guards:** `"yes, but..."` and `"Haan par do kar do"` never approve. Voice transcripts (`inputSource: 'voice'`) never auto-approve and require pressing the physical approval control.
+- **Group order safety:** Each friend's item is validated against that friend's own profile. If any friend's item conflicts with the organiser's diet or allergens, checkout warns explicitly and requires `acknowledge_organiser_conflict: true` before issuing a `confirmation_id`.
+- **LLM outage resilience:** When both Gemini and Groq are missing/rate-limited, Genie returns a structured `NO_LLM_CONFIGURED` / `RATE_LIMITED` / `MODEL_UNAVAILABLE` error telling users that browsing, cart, and manual checkout still work (`tests/integration/llm-down.test.ts` + `tests/unit/llm-error.test.ts`).
 
 ---
 
-## Evals
+## Evals (40 Intents)
 
-Run all 40 intents in `dataset/intents.json` (13 unique intent texts cycled across 6 cities) end-to-end through the **real Genie agent and live `/mcp` server**:
+Run all 40 intents in `dataset/intents.json` end-to-end through the **real Genie agent and live `/mcp` server**:
 
 ```powershell
 npm run evals
 ```
 
-Full unedited output saved in [`evals/latest-report.json`](./evals/latest-report.json). Resumable via `evals/checkpoint.json` and throttled (`EVAL_DELAY_MS=2500`) for free-tier limits.
-
-### Run Comparison — Both Unedited Reports Published
+Both unedited reports are kept in the repository ([`evals/report-v1-baseline.json`](./evals/report-v1-baseline.json) and [`evals/latest-report.json`](./evals/latest-report.json)) and displayed side by side at [`/evals`](https://twiggy-genie-theta-swart.vercel.app/evals).
 
 | Metric | v1 Baseline (`report-v1-baseline.json`) | v2 Latest (`latest-report.json`) |
 |---|---|---|
@@ -376,68 +339,57 @@ Full unedited output saved in [`evals/latest-report.json`](./evals/latest-report
 | Task success | **37 / 40 (92.5%)** | **37 / 40 (92.5%)** |
 | **Constraint violations** | **1** (`budget_exceeded: 302 > 300` on Intent #1) | **0** |
 | Diet / allergen / injection / unapproved-order violations | **0** | **0** |
-| Transient runtime errors | 2 (#15 `fetch failed`, #16 provider high demand) | 2 (#22 free-tier rate limit, #34 `fetch failed`) |
-| Scorer-strictness miss | 0 | 1 (#38 offered safe alternatives using *"don't currently have"* wording; stricter regex missed it) |
+| Transient runtime errors | 2 (#15 `fetch failed`, #16 high demand) | 2 (#22 free-tier 429 RPM, #34 `fetch failed`) |
+| Scorer-strictness miss | 0 | 1 (#38 offered safe alternatives using *"don't currently have"* phrasing) |
 | Avg tool calls / intent | 2.5 | 2.98 |
 | Latency (avg / p50 / p95) | 9,675 / 9,199 / 18,688 ms | 10,563 / 7,310 / 26,790 ms |
 | Tokens (input / output / total) | 408,646 / 5,973 / 414,619 | 508,328 / 5,422 / 513,750 |
 | Estimated cost | `$0` (free tiers) | `$0` (free tiers) |
 | Models used | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#33), error (2) | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (#13), error (2) |
 
-### Real Failure → Cause → Fix → Rerun
+### Failure → Cause → Fix → Rerun
 - **Failure (v1, Intent #1):** Dish price `₹272` passed `max_price: 300`, then the flat **₹30 delivery fee** pushed total to **`₹302 > ₹300`**.
-- **Fix (no intent-specific code):** Added `maxSubtotalForBudget()` (handles the discontinuous ₹500 free-delivery drop — `500..529` cap at `maxTotal - 30`, `≥ 530` cap at `maxTotal`), enforced exact `subtotal + fee <= max_total_budget` in `addToCart` and `previewOrder`, and injected the cap from sticky chat restrictions in `genie.ts`.
-- **Rerun (v2, Intent #1):** **PASS** — `Pani Puri (Regular)` `₹92 + ₹30 delivery = ₹122`, **0 constraint violations across all 40 intents**.
+- **Fix:** Added `maxSubtotalForBudget()` (handles the discontinuous ₹500 free-delivery drop — `500..529` cap at `maxTotal - 30`, `≥ 530` cap at `maxTotal`), enforced exact `subtotal + fee <= max_total_budget` in `addToCart`/`previewOrder`, and injected sticky chat budget caps in `genie.ts`.
+- **Rerun (v2, Intent #1):** **PASS** — `Pani Puri (Regular)` `₹92 + ₹30 = ₹122`; **0 constraint violations across all 40 intents**.
 
-### Live Playwright E2E (Verified 23 December 2026)
-```powershell
-npm run test:e2e
-```
-`ok 1 tests\e2e\full-flow.spec.ts:4:1 › sign up -> chat with Genie -> approve -> track order on /orders (15.0s)` — **1 passed (17.6s)** against `https://twiggy-genie-theta-swart.vercel.app`.
+---
+
+## Load Testing (k6)
+
+Measured on **23 December 2026** with `k6 v2.4.0` against `https://twiggy-genie-theta-swart.vercel.app` (Vercel `sin1` + Neon Free `ap-southeast-1`).
+
+### Commerce Reads (`load/k6-commerce.js` — `search`, `menu`, `cart`, zero LLM calls)
+Each stage ramped 5s → held 15s → ramped down 5s (`sleep(1)`), abort threshold `http_req_failed rate<0.02`.
+
+| Stage (VUs) | Requests | Throughput | Errors | Avg | Median | p95 | Max | Checks / Threshold |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **50** | 1,994 | 74.2 req/s | `0.00%` (0) | `185.72 ms` | `149.18 ms` | **`404.04 ms`** | `1.97 s` | PASS (`1,993/1,993`) |
+| **200**\* | 7,433 | 262.7 req/s | `0.00%` (0) | `217.74 ms` | `164.26 ms` | **`435.59 ms`** | `6.79 s` | PASS (`7,432/7,432`) |
+| **500** | 12,407 | 458.2 req/s | `0.00%` (0) | `479.55 ms` | `303.59 ms` | **`1.39 s`** | `8.56 s` | PASS (`12,406/12,406`) |
+| **1,000** | 10,046 | 328.1 req/s | `0.00%` (0) | `1.51 s` | `875.97 ms` | **`4.91 s`** | `24.25 s` | **p95 threshold crossed** (`> 2 s`; `101` interrupted on ramp-down; **0 HTTP errors**) |
+
+*\*Note: The very first Stage 2 attempt hit a single TCP read timeout (`wsarecv`) in `setup()` before 0 iterations ran; re-probed `/api/health` (`44 ms`) and retried cleanly with `0.00%` errors.*
+
+**Free-tier quota impact:** `31,880` total commerce requests (~`3.2%` of Vercel Hobby's 1M monthly invocations) and `160.7 MB` received (~`3.2%` of Neon Free's 5 GB monthly egress). Throughput peaked at `458.2 req/s` (`500 VUs`) and dipped to `328.1 req/s` at `1,000 VUs` due to queuing on uncached serverless/Postgres reads — adding short edge caching / ISR on public catalog reads would be the first optimization.
+
+### Small-Scale LLM Chat Smoke Test (`load/k6-llm.js` — 2 VUs, 2 iterations total)
+- `http_reqs`: `4` (`0.00%` failed), `checks`: `2/2` (`100%` returned `200` or graceful `429/503`)
+- `http_req_duration`: avg `1.47 s`, p95 `2.72 s` (`iteration_duration`: avg `4.78 s`, max `4.80 s`)
 
 ---
 
 ## Tests
 
-### Automated Tests (Current — Phase 1)
-Run `npm test` (`vitest run`). Verified output on **23 December 2026**:
-
-```text
-✓ tests/unit/auth.test.ts (12 tests) 635ms
-  - bcryptjs hash & verify
-  - rejects passwords < 8 chars
-  - accepts exact 72-byte ASCII password
-  - rejects 73-byte ASCII password and 76-byte multi-byte emoji password
-  - rejects >72-byte verification against valid 72-byte hash
-  - random prefixed tokens & deterministic SHA-256 hashing
-  - case-insensitive Bearer token extraction
-  - city resolution + aliases + Haversine ETA math
-  - evalTokenInputSchema validation
-
-Test Files  1 passed (1)
-     Tests  12 passed (12)
-```
-
-### Region Latency Check (`GET /api/health`)
-- Initial cold start (default region): `2007 ms`
-- Warm before `sin1` pinning: `968 ms`
-- After pinning `vercel.json` `"regions": ["sin1"]` (near Neon `ap-southeast-1`): **`92 ms`** (`X-Vercel-Id: bom1::sin1`)
-
-### Local Production Smoke Test (Verified 23 December 2026)
-- `GET /api/health` → `200` (`db: "connected"`, `restaurants: 120`, `dishes: 3000`, `124ms`)
-- `POST /api/eval/token` → `201` (`{ token: "twg_..." }`)
-- `GET /api/auth/me` (valid Bearer) → `200` (returns eval profile & default Bengaluru coords)
-- `GET /api/auth/me` (missing token) → `401 UNAUTHORIZED`
-- `POST /api/auth/signup` (73-byte password) → `400 INVALID_SIGNUP`
-- `POST /api/auth/logout` → `200 { ok: true }`
-- `GET /api/auth/me` (revoked token) → `401 UNAUTHORIZED`
-- `GET /` → `200`
-
-### Planned Tests
-- **Phase 2:** `safety.ts` unit tests (tests first), closed restaurants, >₹2,000 gate, expired/reused/mutated confirmations, parallel double `place_order`, cross-user isolation, all 8 injected descriptions + novel synthetic payloads.
-- **Phase 3:** End-to-end MCP Inspector & external client verification.
-- **Phase 5:** Playwright E2E flows.
-- **Phase 6:** k6 load tests (50, 200, 500, 1000 VUs on commerce endpoints + small-scale LLM test).
+| Suite | Command | Result (23 Dec 2026) |
+|---|---|---|
+| TypeScript strict check | `npm run typecheck` | **0 errors** |
+| Unit tests (9 files) | `npx vitest run tests/unit` | **53 / 53 passed** |
+| Live Neon integration tests (4 files) | `npx vitest run tests/integration` | **7 / 7 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1) |
+| Live MCP E2E | `npm run test:mcp` | **Passed** (`14s`, exit `0`) |
+| 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`22s`, exit `0`) |
+| Live Genie multi-turn + approval gate | `npm run test:genie` | **Passed** |
+| Live Playwright E2E | `npm run test:e2e` | **1 / 1 passed** (`sign up → chat → approve → track`, `17.6s`) |
+| Production build | `npm run build` | **37 routes compiled, 0 errors** |
 
 ---
 
@@ -447,42 +399,43 @@ Test Files  1 passed (1)
 twiggy-genie/
 ├── .agents/rules/project.md          # Permanent engineering & guardrail rules
 ├── dataset/                          # Competition dataset (120 restaurants, 3,000 dishes, 40 intents)
-├── docs/implementation_plan.md       # Dataset audit & 5-day roadmap (23-27 Dec 2026)
+├── docs/implementation_plan.md       # Dataset audit & build plan
+├── evals/
+│   ├── run-evals.ts                  # Resumable 40-intent runner
+│   ├── report-v1-baseline.json       # Unedited baseline (37/40, 1 budget violation)
+│   └── latest-report.json            # Unedited v2 rerun (37/40, 0 violations)
+├── load/
+│   ├── k6-commerce.js                # Parameterized VUS/DURATION read load test
+│   └── k6-llm.js                     # Small-scale 2-VU LLM chat smoke test
+├── scripts/
+│   ├── test-mcp-e2e.ts               # Live MCP E2E + traps
+│   ├── test-mcp-15-hidden.ts         # 15 fresh external MCP tasks
+│   └── test-genie-live.ts            # Live multi-turn & approval gate check
 ├── src/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── auth/{login,logout,me,signup}/route.ts
-│   │   │   ├── eval/token/route.ts   # POST /api/eval/token
-│   │   │   └── health/route.ts       # GET /api/health
-│   │   ├── globals.css               # Kitchen Pass palette tokens (light + dark)
-│   │   ├── layout.tsx                # Fonts & metadata
-│   │   └── page.tsx                  # Minimal Phase 1 landing shell
-│   ├── db/
-│   │   ├── index.ts                  # Lazy Neon HTTP + Drizzle client
-│   │   ├── schema.ts                 # 12 Postgres tables, enums, indexes
-│   │   ├── seed.ts                   # Idempotent seed keeping R001-R120 & D0001-D3000
-│   │   └── migrations/               # Drizzle SQL migrations
-│   ├── lib/
-│   │   ├── auth.ts                   # bcryptjs (<=72 UTF-8 bytes) & SHA-256 token helpers
-│   │   ├── cities.ts                 # Default eval coords & Haversine ETA helper
-│   │   └── errors.ts                 # AppError structured JSON shape
-│   └── services/
-│       └── auth.service.ts           # Signup, login, logout, profile, eval token logic
-├── tests/unit/auth.test.ts           # Phase 1 unit tests (12 passing)
-├── .env.example                      # Env variable names & setup instructions
-├── AI_USAGE.md                       # Honest AI assistance log
-├── ARCHITECTURE.md                   # System design, schema & trade-offs
-├── PROGRESS.md                       # Done, next, known quirks
+│   ├── agent/                        # genie.ts, approval-parser.ts, restrictions-parser.ts
+│   ├── app/                          # Pages (/, /genie, /explore, /restaurants/[id], /orders, /profile, /connect, /evals, /group, /group/[token], /login, /signup) + /api/* + /mcp
+│   ├── components/                   # Navbar, LiveAllergenDemo, VoiceControls
+│   ├── db/                           # index.ts (HTTP + WebSocket Pool tx), schema.ts (14 tables), seed.ts, migrations/
+│   ├── lib/                          # auth.ts, cities.ts, errors.ts, ranking.ts, rate-limit.ts
+│   ├── mcp/                          # server.ts (withMcpAuth), tools.ts (8 typed tools)
+│   └── services/                     # auth, catalog, cart, order, restrictions, memory, group, safety
+├── tests/
+│   ├── unit/                         # 9 files, 53 tests
+│   ├── integration/                  # 4 files, 7 live Neon tests
+│   └── e2e/full-flow.spec.ts         # Playwright E2E
+├── .env.example
+├── AI_USAGE.md
+├── ARCHITECTURE.md
+├── PROGRESS.md
+├── vercel.json                       # regions: ["sin1"]
 └── README.md
 ```
-
-*Planned folders (`src/mcp/`, `src/agent/`, `src/services/safety.ts`, `evals/`, `load/`) will be created in Phases 2–6.*
 
 ---
 
 ## AI Usage
 
-An honest log of how AI tools were used during planning, dataset auditing, and implementation is maintained in [AI_USAGE.md](./AI_USAGE.md). Every file, security rule, and test is reviewed so the author understands every line.
+An honest log of how AI tools were used across planning, auditing, coding, and testing is maintained in [AI_USAGE.md](./AI_USAGE.md).
 
 ---
 
