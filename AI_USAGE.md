@@ -24,6 +24,11 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Built 8 typed MCP tools calling existing services (`src/mcp/tools.ts`), `withMcpAuth` bearer-token guard (`src/mcp/server.ts`), and `/mcp` route (`src/app/mcp/route.ts`).
   - Verified live via `npm run test:mcp` against `https://twiggy-genie-theta-swart.vercel.app/mcp` (all 8 E2E & trap checks passed).
   - Documented MCP Inspector, Cursor, and Claude Desktop (`mcp-remote`) setup in `README.md`.
+- **2026-12-23 (Phase 4 — Genie Agent, Auth/Profile/Chat UI & 40-Intent Evals):**
+  - Inspected installed `ai@7.1.18`, `@ai-sdk/google@4.0.148`, and `@ai-sdk/groq@4.0.101` `.d.ts` files before coding.
+  - Built Genie agent wired as a real MCP client to `/mcp`, physically excluding `place_order` and `acknowledge_high_value` from the LLM, adding sticky server-side chat restrictions and code-level approval gating.
+  - Built `/login`, `/signup`, `/profile`, `/genie`, `/api/chat`, and `/api/chat/approve`.
+  - Ran `npm run test:genie` (multi-turn + approval gate verified live) and full 40-intent `npm run evals` (**37/40 — 92.5%**, 1 real budget violation from ₹30 delivery fee on Intent #1, 0 safety/injection violations, 2 transient errors, 1 live Groq fallback pass). Results published unedited in `evals/latest-report.json` and `README.md`.
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.

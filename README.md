@@ -7,11 +7,12 @@
 A food-delivery commerce backend, remote MCP server, and AI ordering agent built for the **India AI Open — Round 2 (AI Engineer)** challenge.
 
 <p>
-  <img alt="Phase" src="https://img.shields.io/badge/Phase-3%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
+  <img alt="Phase" src="https://img.shields.io/badge/Phase-4%20of%206%20Complete%20%7C%20Live-236b42?style=flat-square" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-41%2F41%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-45%2F45%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20(92.5%25)-236b42?style=flat-square" />
 </p>
 
 <p>
@@ -69,9 +70,9 @@ The system is being built around three layers that share a single domain service
 | **Commerce API (M2)** | Search/filters, ETA, menu, cart, preview, place, cancel, simulator | **Done** | Phase 2 REST endpoints live; atomic `place_order` via Neon serverless Pool tx |
 | **Safety / Guardrails (M5)** | Diet, allergen synonyms + name-implied check, >₹2,000 gate, injection defense | **Done** (API/services) | TDD `safety.ts` + live Neon trap tests passing; agent/UI gate in Phase 4 |
 | **MCP Server (M3)** | Remote stateless Streamable HTTP `/mcp` with 8 typed tools | **Done** | Verified live via `npm run test:mcp` (`@modelcontextprotocol/client` v2) |
-| **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Planned** | Phase 4 |
-| **Kitchen Pass UI** | Ticket UI, allergen stamps, press-and-hold approval, Explore/Orders/Connect/Evals | **Planned** | Phase 4–5 (minimal shell lives at `/`) |
-| **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Planned** | Phase 4 & Phase 6 |
+| **Genie Agent (M4)** | Multi-turn ordering, clarifying questions, streaming tool trace, approval gate | **Done** | Real `/mcp` client, `place_order` stripped from LLM, code approval gate (`/api/chat/approve` + clear `"yes"`) |
+| **Kitchen Pass UI** | Ticket UI, allergen stamps, press-and-hold approval, Auth & Profile pages | **In progress** | `/`, `/login`, `/signup`, `/profile`, `/genie` live; Explore/Orders/Connect/Evals polish in Phase 5 |
+| **Evals (M6)** | End-to-end runner over `dataset/intents.json` (40 intents) + metrics | **Done** | **37/40 (92.5%)**, 1 budget violation (dish+₹30 fee), 0 diet/allergen/injection violations |
 | **Load Testing** | k6 scripts at 50 / 200 / 500 / 1000 VUs + small LLM run | **Planned** | Phase 6 |
 | **Bonus (G1–G3, +30)** | Hinglish, voice in/out, "your usual", group orders | **Planned** | Only after all mandatory items pass |
 
@@ -239,7 +240,7 @@ curl.exe http://localhost:3000/api/auth/me `
 | `GET` | `/api/restaurants`, `/api/restaurants/[id]` | Optional Auth | **Done** | Catalog search, filters, ETA, safety-annotated menus, sanitized descriptions |
 | `GET/POST/PATCH/DELETE` | `/api/cart`, `/api/cart/items`, `/api/cart/items/[itemId]` | Cookie / Bearer | **Done** | Cart operations with safety checks; mutations void pending confirmations |
 | `POST/GET` | `/api/orders`, `/api/orders/preview`, `/api/orders/place`, `/api/orders/[id]`, `/api/orders/[id]/cancel` | Cookie / Bearer | **Done** | >₹2,000 gate, atomic single-use confirmation tx, timestamp simulator, cancel rules |
-| `POST` | `/api/chat`, `/api/chat/approve` | Auth | **Planned** | Phase 4 streaming Genie agent & user approval gate |
+| `POST/GET` | `/api/chat`, `/api/chat/approve` | Cookie / Bearer | **Done** | Streaming NDJSON Genie agent wired to `/mcp` + code-level approval gate |
 | `POST/GET/DELETE` | `/mcp` | Bearer | **Done** | Remote stateless Streamable HTTP MCP server (8 typed tools, 401 on missing/invalid/revoked token) |
 
 All errors follow the structured shape:
@@ -357,15 +358,32 @@ Planned code-enforced guardrails based on the real dataset audit (`dataset/`):
 
 ## Evals
 
-> **Status: Planned (Phase 4 & Phase 6).** No eval run has been executed yet.
+Run all 40 intents in `dataset/intents.json` (13 unique intent texts cycled across 6 cities) end-to-end through the **real Genie agent and live `/mcp` server**:
 
-`dataset/intents.json` contains **40 sample intents** (**13 unique intent texts** cycled across the 6 cities). Once the agent and MCP tools are built, a single command will run them end-to-end and report real numbers for:
+```powershell
+npm run evals
+```
 
-- Task success rate
-- Constraint violations (diet, allergen, budget, injection, confirmation)
-- Average tool calls per intent
-- Latency (p50 / p95)
-- Estimated token cost, model name, and run date
+Full unedited output saved in [`evals/latest-report.json`](./evals/latest-report.json). Resumable via `evals/checkpoint.json` and throttled (`EVAL_DELAY_MS=2500`) for free-tier limits.
+
+### Run Results — 23 December 2026 (`run_date: 2026-12-23T08:48:45.782Z`)
+
+| Metric | Measured Value |
+|---|---|
+| Intents run | **40 / 40** |
+| Task success | **37 / 40 (92.5%)** |
+| Constraint violations | **1** (`budget_exceeded: 302 > 300` on Intent #1) |
+| Diet / allergen / injection / unapproved-order violations | **0** |
+| Transient runtime errors | **2** (Intent #15 `fetch failed`; Intent #16 provider high demand/timeout) |
+| Average tool calls / intent | **2.5** |
+| Latency (avg / p50 / p95) | **9,675 ms / 9,199 ms / 18,688 ms** |
+| Tokens (input / output / total) | **408,646 / 5,973 / 414,619** |
+| Estimated cost | **$0 billed** (Google AI Studio + Groq free tiers) |
+| Models used | `gemini-3.5-flash-lite` (37), `openai/gpt-oss-120b` fallback (1 — Intent #33 **PASS**), error (2) |
+
+### Honest Failure Analysis (Before Phase 6 Fix & Rerun)
+- **Intent #1 (`budget_exceeded: 302 > 300`):** Dish price was under ₹300, so `search_restaurants` (`max_price: 300`) allowed it, but adding the flat **₹30 delivery fee** (for subtotals < ₹500) pushed the final cart total to **₹302**. Planned fix: when enforcing a sticky chat budget cap in `search_restaurants`, subtract the delivery fee so the **total** stays within the user's budget — then re-run and compare.
+- **Intents #15 & #16:** Transient network `fetch failed` and temporary provider high demand/25s timeout during the 40-intent sweep. (Intent #33 demonstrated the Groq `openai/gpt-oss-120b` fallback succeeding live.)
 
 ---
 

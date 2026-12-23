@@ -31,9 +31,17 @@ Workspace: `C:\Projects\AJ`
   - Added `tests/unit/mcp-contract.test.ts` (`37/37` unit tests passing) and `scripts/test-mcp-e2e.ts` (`npm run test:mcp`).
   - Verified **live** against `https://twiggy-genie-theta-swart.vercel.app/mcp` (`14s`, exit `0`, 8/8 checks including 401 probes, exact 8 tools/schemas/annotations, R007 sanitized, allergen/diet/tighten-only/closed traps, >₹2,000 + budget warning, reused confirmation, cross-user isolation, track & cancel).
   - Updated `README.md` with MCP Inspector, Cursor, and Claude Desktop (`mcp-remote`) setup steps.
+- **Phase 4 (Dec 23 PM):**
+  - Installed `ai@7.1.18`, `@ai-sdk/google@4.0.148`, `@ai-sdk/groq@4.0.101` (verified real v7 exports from `node_modules`).
+  - Added pending-preview columns (`0001_pretty_centennial.sql`) to `conversation_restrictions`.
+  - Built strict `isClearApproval` (`src/agent/approval-parser.ts`), deterministic `parseChatRestrictions` (`src/agent/restrictions-parser.ts`), unit tests (`tests/unit/agent-guards.test.ts` — `41/41` unit tests passing, `45/45` total with Neon traps).
+  - Built Genie agent (`src/agent/genie.ts`) connecting to our own `/mcp` via `@modelcontextprotocol/client` v2, physically omitting `place_order` and `acknowledge_high_value` from the LLM, injecting sticky restrictions in code, Gemini primary → Groq fallback, zero restaurant text in system prompt.
+  - Built `/api/chat`, `/api/chat/approve`, `Navbar`, `/login`, `/signup`, `/profile`, and `/genie` (streaming NDJSON, expandable tool traces, live Kitchen Pass ticket, press-and-hold approval stamp). All 6 live routes returned HTTP `200`.
+  - Verified live multi-turn & approval gate (`npm run test:genie`: clarifying question, sticky peanut guard, `"yes, but make it two"` did NOT approve, code approval placed order).
+  - Ran full 40-intent eval (`npm run evals`, saved `evals/latest-report.json`): **37/40 (92.5%)**, 1 real budget violation (`302 > 300` from ₹30 delivery fee on Intent #1), 0 diet/allergen/injection violations, 2 transient errors (#15/#16), live Groq fallback passed (#33), avg `2.5` tools, p50 `9199ms`, p95 `18688ms`, `414,619` tokens (`$0` free tier).
 
 ## Next (Updated Schedule: 23–27 Dec 2026)
-- Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback, NO restaurant text in system prompt, sticky session restrictions, code-level approval gate, explainable ranker), `/genie` streaming chat + live Kitchen Pass ticket + first eval run.
+- Dec 26 (Phase 5): Full Kitchen Pass UI polish (`/`, `/explore`, `/restaurants/[id]`, `/orders` SSE, `/connect`, `/evals`, night mode, reduced motion, AA contrast), fix Intent #1 delivery-fee budget margin + re-run evals; bonus only if all mandatory items pass.
 - Dec 24 (PM — Phase 3): All 8 MCP tools at `/mcp` via `mcp-handler` v2, verified in MCP Inspector & Cursor/Claude Desktop on live URL.
 - Dec 25 (Phase 4): Genie agent (Gemini primary, Groq fallback), streaming chat, sticky session restrictions, Kitchen Pass ticket UI, first eval run.
 - Dec 26 (Phase 5): Remaining pages & polish; bonus only after all mandatory checks pass (Hinglish → voice → "your usual" → group orders).

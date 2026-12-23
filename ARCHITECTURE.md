@@ -141,11 +141,12 @@ Eval users created by `POST /api/eval/token` supply only a `city`. Each city map
 - All 8 tools wrap existing domain services directly (zero duplicated business logic), expose typed input & output Zod schemas and accurate read-only/destructive annotations, allow only tightening restrictions (`extra_allergens`, `strict_diet`), and return structured errors `{ code, message, safe_alternatives }`.
 - Verified live via `npm run test:mcp` (`@modelcontextprotocol/client@2.6.0`) against `https://twiggy-genie-theta-swart.vercel.app/mcp`.
 
-### Genie Agent & LLM Fallbacks (`Phase 4`)
-- Verified live on 23 December 2026 via direct tool-call smoke tests (zero secrets logged):
-  - **Primary (Gemini):** `gemini-3.5-flash-lite` — passed `200 OK` (`1568ms`). *(Note: `gemini-3.8-flash` hit a transient `503 UNAVAILABLE` high-demand spike during testing; `gemini-2.5-flash` is deprecated and not used.)*
-  - **Fallback (Groq):** `openai/gpt-oss-120b` — passed `200 OK` (`0.061s` model inference; `llama-3.3-70b-versatile` is shut down and not used).
-- Quotas change over time and are checked in Google AI Studio / Groq Console rather than hardcoded.
+### Genie Agent & LLM Fallbacks (`Implemented — Phase 4`)
+- Connects to our own `/mcp` endpoint using `@modelcontextprotocol/client@2.6.0` (`StreamableHTTPClientTransport`) with the authenticated user's bearer token — identical tool surface to external clients.
+- `place_order` is physically omitted from the LLM tool dictionary, and `acknowledge_high_value` is stripped from `preview_order` and hardcoded to `false` for the model. Code places orders (and acknowledges `> ₹2,000`) only via `POST /api/chat/approve` or strict standalone `"yes"` (`isClearApproval`).
+- Sticky chat restrictions parsed deterministically (`parseChatRestrictions`) are stored in `conversation_restrictions` and injected into every MCP call by code.
+- System prompt contains **zero** restaurant names, dish names, or descriptions.
+- Primary: `gemini-3.5-flash-lite` (37/40 in eval run); Fallback: `openai/gpt-oss-120b` on Groq (verified live fallback pass on Intent #33); step cap `stepCountIs(6)`, timeout `25s`.
 
 ---
 
