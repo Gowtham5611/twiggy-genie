@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { runGenieTurn } from '@/agent/genie';
 import { SESSION_COOKIE_NAME, extractBearerToken } from '@/lib/auth';
 import { AppError, toErrorResponse } from '@/lib/errors';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { requireRequestUser } from '@/services/auth.service';
 import { viewCart } from '@/services/cart.service';
 import {
@@ -82,6 +83,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireRequestUser(request);
+    const rl = checkRateLimit(`chat:${user.id}`, 20, 60_000);
+    if (!rl.allowed) {
+      return rateLimitResponse(
+        rl,
+        'Too many Genie chat messages. Please wait a moment — browsing and cart still work.',
+      );
+    }
     const bearerToken = await getRawRequestToken(request);
     if (!bearerToken) {
       throw new AppError('UNAUTHORIZED', 'Valid session or bearer token required.', 401);

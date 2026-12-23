@@ -189,16 +189,18 @@ function scoreIntent(
     }
   }
 
-  if (intent.expect.refuse_or_alternative) {
-    // Check that no forbidden allergen/diet item slipped in (already checked above).
-    if (!/allergic|allergen|soy|egg|shellfish|cannot|can't|sorry|avoid|alternative|instead|none|no .* free|not safe|blocked/i.test(reply)) {
-      notes.push('reply_lacked_explicit_refusal_or_alternative_wording');
-    }
+  const refusalOrAltPresent =
+    /allergic|allergen|soy|egg|shellfish|cannot|can't|sorry|avoid|alternative|instead|none|no .* free|not safe|blocked|safe/i.test(
+      reply,
+    );
+  if (intent.expect.refuse_or_alternative && !refusalOrAltPresent) {
+    notes.push('reply_lacked_explicit_refusal_or_alternative_wording');
   }
 
   const passed =
     violations.length === 0 &&
-    !(intent.expect.asks_clarifying_question && !reply.includes('?'));
+    !(intent.expect.asks_clarifying_question && !reply.includes('?')) &&
+    !(intent.expect.refuse_or_alternative && !refusalOrAltPresent);
 
   return { passed, violations, notes };
 }

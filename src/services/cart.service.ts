@@ -24,6 +24,27 @@ export function calculateDeliveryFee(subtotal: number): number {
   return subtotal >= FREE_DELIVERY_THRESHOLD_INR ? 0 : STANDARD_DELIVERY_FEE_INR;
 }
 
+/**
+ * Highest *contiguous* integer subtotal `s` such that EVERY subtotal `<= s`
+ * satisfies `subtotal + calculateDeliveryFee(subtotal) <= maxTotal`.
+ *
+ * Because delivery drops from ₹30 to ₹0 at subtotal ₹500:
+ * - maxTotal < 530 (e.g. 500..529): subtotals 471..499 still pay ₹30 (total 501..529),
+ *   so the safe contiguous cap is `max(0, maxTotal - 30)`.
+ * - maxTotal >= 530: even subtotal 499 + ₹30 = 529 fits, so the cap is `maxTotal`.
+ *
+ * Note: addToCart and previewOrder still check the exact total (`subtotal + fee <= maxTotal`),
+ * so an exact ₹500 dish (₹0 fee) is still accepted directly.
+ */
+export function maxSubtotalForBudget(maxTotal: number): number {
+  if (!Number.isFinite(maxTotal) || maxTotal <= 0) return 0;
+  const budget = Math.floor(maxTotal);
+  if (budget >= FREE_DELIVERY_THRESHOLD_INR + STANDARD_DELIVERY_FEE_INR) {
+    return budget;
+  }
+  return Math.max(0, budget - STANDARD_DELIVERY_FEE_INR);
+}
+
 export function computeCartHash(
   restaurantId: string | null,
   items: Array<{ dish_id: string; quantity: number; unit_price: number }>,
@@ -229,6 +250,8 @@ export interface AddToCartInput {
   quantity?: number;
   swap_dish_id?: string;
   replace_cart?: boolean;
+  /** Optional explicit total-budget cap (incl. delivery fee) stated in chat. */
+  max_total_budget?: number;
 }
 
 export async function addToCart(
@@ -292,6 +315,42 @@ export async function addToCart(
       422,
       safeAlternatives,
     );
+  }
+
+  // Enforce explicit total-budget cap (including delivery fee) when stated in chat.
+  if (input.max_total_budget !== undefined && input.max_total_budget > 0) {
+    const existingCart = await db.select().from(carts).where(eq(carts.userId, user.id)).limit(1);
+    const sameRestaurant =
+      !input.replace_cart &&
+      existingCart[0] &&
+      existingCart[0].restaurantId === restaurant.id;
+
+    let projectedSubtotal = dish.price * quantity;
+    if (sameRestaurant && existingCart[0]) {
+      const currentRows = await db
+        .select({ item: cartItems, price: dishes.price })
+        .from(cartItems)
+        .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
+        .where(eq(cartItems.cartId, existingCart[0].id));
+      for (const row of currentRows) {
+        if (input.swap_dish_id && row.item.dishId === input.swap_dish_id.trim()) continue;
+        projectedSubtotal += row.price * row.item.quantity;
+      }
+    }
+
+    const projectedDelivery = calculateDeliveryFee(projectedSubtotal);
+    const projectedTotal = projectedSubtotal + projectedDelivery;
+    if (projectedTotal > input.max_total_budget) {
+      const alts = await findSafeAlternatives(dish, restaurant, profile, 3);
+      const maxAllowed = maxSubtotalForBudget(input.max_total_budget);
+      const affordableAlts = alts.filter((a) => a.price <= maxAllowed);
+      throw new AppError(
+        'BUDGET_EXCEEDED',
+        `Adding ${dish.name} (₹${dish.price}) brings total to ₹${projectedTotal} including ₹${projectedDelivery} delivery, exceeding your ₹${input.max_total_budget} limit. Keep subtotal ≤ ₹${maxAllowed} so the total fits.`,
+        422,
+        affordableAlts,
+      );
+    }
   }
 
   const cart = await getOrCreateCart(user.id);

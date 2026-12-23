@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { approvePendingPreview } from '@/agent/genie';
 import { SESSION_COOKIE_NAME, extractBearerToken } from '@/lib/auth';
 import { AppError, toErrorResponse } from '@/lib/errors';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { requireRequestUser } from '@/services/auth.service';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,10 @@ function getMcpEndpointUrl(request: Request): string {
 export async function POST(request: Request) {
   try {
     const user = await requireRequestUser(request);
+    const rl = checkRateLimit(`approve:${user.id}`, 10, 60_000);
+    if (!rl.allowed) {
+      return rateLimitResponse(rl, 'Too many approval requests. Please wait a few seconds.');
+    }
     const bearerToken = await getRawRequestToken(request);
     if (!bearerToken) {
       throw new AppError('UNAUTHORIZED', 'Valid session or bearer token required.', 401);

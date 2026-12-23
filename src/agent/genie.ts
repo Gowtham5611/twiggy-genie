@@ -6,6 +6,7 @@ import { isClearApproval } from '@/agent/approval-parser';
 import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { maxSubtotalForBudget } from '@/services/cart.service';
 import {
   clearPendingPreview,
   getConversationMessages,
@@ -114,6 +115,7 @@ function buildSystemPrompt(
     '- When the request has enough detail to search (cuisine, dish, budget, diet, spice, or restaurant), act immediately using search_restaurants / get_menu.',
     '- For multi-turn edits like "make it two" (when the cart has an item) or "swap for something less spicy", inspect view_cart first if needed, then update using add_to_cart (with swap_dish_id when replacing a dish).',
     '- When an item is ready to order, call preview_order (never invent confirmation IDs), present the clear summary (items, total, ETA, any budget warning or >₹2,000 acknowledgement requirement), and ask the user to approve before ordering.',
+    '- Remember that stated budgets include delivery fees (₹30 flat below ₹500 subtotal, free at ₹500+).',
     '- Keep replies crisp, warm, and scannable (use ₹ for INR).',
   ].join('\n');
 }
@@ -179,10 +181,11 @@ function sanitizeJsonSchemaForLlm(schema: unknown, toolName: string): Record<str
   if (toolName === 'preview_order' && copy.properties && typeof copy.properties === 'object') {
     delete (copy.properties as Record<string, unknown>).acknowledge_high_value;
   }
-  // Never expose restriction-override fields as user-controlled loopholes either (code injects them).
+  // Never expose restriction-override or budget-cap fields as LLM loopholes (code injects them).
   if (copy.properties && typeof copy.properties === 'object') {
     delete (copy.properties as Record<string, unknown>).extra_allergens;
     delete (copy.properties as Record<string, unknown>).strict_diet;
+    delete (copy.properties as Record<string, unknown>).max_total_budget;
   }
   return copy;
 }
@@ -212,11 +215,22 @@ function injectCodeRestrictions(
     if (restrictions.overrideDiet) {
       merged.strict_diet = tightenDiet(user.diet, restrictions.overrideDiet);
     }
-    // Enforce sticky chat budget cap on search when not already stricter.
-    if (toolName === 'search_restaurants' && restrictions.maxBudget !== null) {
-      const argPrice = typeof merged.max_price === 'number' ? merged.max_price : undefined;
-      merged.max_price =
-        argPrice !== undefined ? Math.min(argPrice, restrictions.maxBudget) : restrictions.maxBudget;
+    // Enforce sticky chat total-budget cap (accounting for delivery fee!) in search, add, and preview.
+    if (restrictions.maxBudget !== null) {
+      if (toolName === 'search_restaurants' || toolName === 'get_menu') {
+        const feeSafeMaxDish = maxSubtotalForBudget(restrictions.maxBudget);
+        const argPrice = typeof merged.max_price === 'number' ? merged.max_price : undefined;
+        merged.max_price =
+          argPrice !== undefined ? Math.min(argPrice, feeSafeMaxDish) : feeSafeMaxDish;
+      }
+      if (toolName === 'add_to_cart' || toolName === 'preview_order') {
+        const argCap =
+          typeof merged.max_total_budget === 'number' ? merged.max_total_budget : undefined;
+        merged.max_total_budget =
+          argCap !== undefined
+            ? Math.min(argCap, restrictions.maxBudget)
+            : restrictions.maxBudget;
+      }
     }
   }
   return merged;
@@ -468,6 +482,7 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
   // 5. Connect to our own /mcp server as a real MCP client with the user's bearer token
   const mcpClient = await connectUserMcpClient(params.mcpUrl, params.bearerToken);
   const toolTrace: ToolTraceEntry[] = [];
+  let cartMutated = false;
   let latestCart: unknown | null = null;
   let pendingPreview: PendingPreviewState | null =
     restrictions.pendingConfirmationId || restrictions.pendingRequiresHighValueAck
@@ -513,6 +528,8 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
 
           // Any cart modification clears any pending preview, requiring a fresh preview_order.
           if (mcpTool.name === 'add_to_cart' && !isError) {
+            cartMutated = true;
+            await clearPendingPreview(conv.id);
             await clearPendingPreview(conv.id);
             pendingPreview = null;
             if (output.cart) {
@@ -594,47 +611,68 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     let totalTokens = 0;
     let lastError: unknown = null;
 
+    const MAX_RETRIES_PER_PROVIDER = 1;
+    const isTransientError = (err: unknown): boolean => {
+      const msg = err instanceof Error ? err.message : String(err);
+      return /429|503|502|504|rate limit|quota|resource_exhausted|unavailable|high demand|fetch failed|econnreset|timeout|aborted/i.test(
+        msg,
+      );
+    };
+
     for (let i = 0; i < providers.length; i++) {
       const provider = providers[i]!;
       modelUsed = provider.name;
       fallbackUsed = i > 0;
-      let chunkEmitted = false;
-      try {
-        const streamResult = streamText({
-          model: provider.model(),
-          system: systemPrompt,
-          messages: modelMessages,
-          tools: aiTools,
-          stopWhen: stepCountIs(MAX_AGENT_STEPS),
-          abortSignal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-        });
+      let providerSucceeded = false;
 
-        let buffer = '';
-        for await (const part of streamResult.fullStream) {
-          if (part.type === 'text-delta') {
-            chunkEmitted = true;
-            buffer += part.text;
-            emit({ type: 'delta', text: part.text });
-          } else if (part.type === 'error') {
-            throw part.error;
+      for (let attempt = 0; attempt <= MAX_RETRIES_PER_PROVIDER; attempt++) {
+        let chunkEmitted = false;
+        try {
+          const streamResult = streamText({
+            model: provider.model(),
+            system: systemPrompt,
+            messages: modelMessages,
+            tools: aiTools,
+            stopWhen: stepCountIs(MAX_AGENT_STEPS),
+            abortSignal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+          });
+
+          let buffer = '';
+          for await (const part of streamResult.fullStream) {
+            if (part.type === 'text-delta') {
+              chunkEmitted = true;
+              buffer += part.text;
+              emit({ type: 'delta', text: part.text });
+            } else if (part.type === 'error') {
+              throw part.error;
+            }
           }
-        }
 
-        const usage = await streamResult.totalUsage;
-        inputTokens = usage.inputTokens ?? 0;
-        outputTokens = usage.outputTokens ?? 0;
-        totalTokens = usage.totalTokens ?? inputTokens + outputTokens;
-        reply = buffer.trim();
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err;
-        // Do not retry/duplicate text if partial assistant text was already streamed.
-        if (chunkEmitted && i < providers.length - 1) {
+          const usage = await streamResult.totalUsage;
+          inputTokens = usage.inputTokens ?? 0;
+          outputTokens = usage.outputTokens ?? 0;
+          totalTokens = usage.totalTokens ?? inputTokens + outputTokens;
+          reply = buffer.trim();
+          lastError = null;
+          providerSucceeded = true;
+          break;
+        } catch (err) {
+          lastError = err;
+          // Never retry/fallback after partial text OR after a cart mutation (prevents duplicate adds/orders).
+          if (chunkEmitted || cartMutated) {
+            providerSucceeded = true;
+            break;
+          }
+          const canRetry = attempt < MAX_RETRIES_PER_PROVIDER && isTransientError(err);
+          if (canRetry) {
+            await new Promise((r) => setTimeout(r, 650 + Math.floor(Math.random() * 250)));
+            continue;
+          }
           break;
         }
-        continue;
       }
+
+      if (providerSucceeded) break;
     }
 
     if (lastError && !reply) {

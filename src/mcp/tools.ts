@@ -110,7 +110,15 @@ const orderSummarySchema = z.object({
   ),
 });
 
-// Tightening-only restriction schema (can add extra allergens or a stricter diet, NEVER remove profile rules).
+const tightenBudgetShape = {
+  max_total_budget: z
+    .number()
+    .int()
+    .positive()
+    .max(100_000)
+    .optional()
+    .describe('Optional total-budget cap in INR (including delivery fee). Tightens checks only.'),
+};
 const tightenRestrictionsShape = {
   extra_allergens: z
     .array(z.string().trim().min(1).max(40))
@@ -353,6 +361,7 @@ export function registerTwiggyTools(server: McpServer): void {
         swap_dish_id: z.string().trim().min(1).optional().describe('Optional dish_id to remove when swapping.'),
         replace_cart: z.boolean().optional().describe('Set true to replace items from another restaurant.'),
         ...tightenRestrictionsShape,
+        ...tightenBudgetShape,
       }),
       outputSchema: z.object({
         cart: cartViewSchema,
@@ -369,6 +378,7 @@ export function registerTwiggyTools(server: McpServer): void {
             quantity: args.quantity,
             swap_dish_id: args.swap_dish_id,
             replace_cart: args.replace_cart,
+            max_total_budget: args.max_total_budget,
           },
           profile,
         );
@@ -430,6 +440,7 @@ export function registerTwiggyTools(server: McpServer): void {
           .optional()
           .describe('Pass true only after the user explicitly approves an order above ₹2,000.'),
         ...tightenRestrictionsShape,
+        ...tightenBudgetShape,
       }),
       outputSchema: z.object({
         confirmation_id: z.string().nullable(),
@@ -450,7 +461,10 @@ export function registerTwiggyTools(server: McpServer): void {
         const profile = buildTightenedProfile(user, args.extra_allergens, args.strict_diet);
         const preview = await previewOrder(
           user,
-          { acknowledge_high_value: args.acknowledge_high_value },
+          {
+            acknowledge_high_value: args.acknowledge_high_value,
+            max_total_budget: args.max_total_budget,
+          },
           profile,
         );
         return okResult({ ...preview });

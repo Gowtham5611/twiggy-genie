@@ -65,6 +65,8 @@ export function deriveOrderStatus(
 
 export interface PreviewOrderInput {
   acknowledge_high_value?: boolean;
+  /** Optional explicit total-budget cap (incl. delivery fee) stated in chat. */
+  max_total_budget?: number;
 }
 
 export interface PreviewOrderResult {
@@ -122,6 +124,19 @@ export async function previewOrder(
       `${unsafeItem.name} is not safe under your current profile/restrictions: ${unsafeItem.safety_reasons.join(' ')}`,
       422,
       alts,
+    );
+  }
+
+  // Hard check when caller passes an explicit chat budget cap (total incl. delivery fee).
+  if (
+    input.max_total_budget !== undefined &&
+    input.max_total_budget > 0 &&
+    cart.total > input.max_total_budget
+  ) {
+    throw new AppError(
+      'BUDGET_EXCEEDED',
+      `Order total ₹${cart.total} (subtotal ₹${cart.subtotal} + delivery ₹${cart.delivery_fee}) exceeds your ₹${input.max_total_budget} limit.`,
+      422,
     );
   }
 
