@@ -11,7 +11,7 @@ A food-delivery commerce backend, remote MCP server, and AI ordering agent built
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-60%2F60%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-61%2F61%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP%20Tasks-15%2F15%20passing-236b42?style=flat-square" />
   <img alt="Evals" src="https://img.shields.io/badge/Evals-37%2F40%20%7C%200%20Violations-236b42?style=flat-square" />
   <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
@@ -373,19 +373,17 @@ Each stage ramped 5s → held 15s → ramped down 5s (`sleep(1)`), abort thresho
 
 **Free-tier quota impact:** `31,880` total commerce requests (~`3.2%` of Vercel Hobby's 1M monthly invocations) and `160.7 MB` received (~`3.2%` of Neon Free's 5 GB monthly egress). Throughput peaked at `458.2 req/s` (`500 VUs`) and dipped to `328.1 req/s` at `1,000 VUs` due to queuing on uncached serverless/Postgres reads — adding short edge caching / ISR on public catalog reads would be the first optimization.
 
-### Public Edge Cache — Before vs After (`200` and `1,000` VUs)
-Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/catalog/restaurants`, `GET /api/catalog/restaurants/[id]` with `public, s-maxage=60, stale-while-revalidate=300`; verified `X-Vercel-Cache: HIT`, `Age: 56`). Every personalised endpoint (`/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, `/api/health`, `/mcp`) remains strictly `Cache-Control: private, no-store` (verified by [cache-isolation.test.ts](./tests/integration/cache-isolation.test.ts)).
+### Separate Edge-Cached Public Catalog Benchmark (`load/k6-public-catalog.js` — `200` and `1,000` VUs)
+Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/catalog/restaurants`, `GET /api/catalog/restaurants/[id]` with `public, s-maxage=60, stale-while-revalidate=300`; verified `X-Vercel-Cache: HIT`, `Age: 56`). **All MCP (`/mcp`) and personalised routes (`/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, `/api/health`) remain uncached (`Cache-Control: private, no-store`)**, verified by [cache-isolation.test.ts](./tests/integration/cache-isolation.test.ts). Note: `/explore` and `/restaurants/[id]` currently still call `/api/restaurants*` (uncached), not `/api/catalog/*`.
 
-| VUs | Metric | Before (`k6-commerce.js`, uncached DB reads) | After (`k6-public-catalog.js`, edge-cached) | Change |
-|---:|---|---:|---:|---:|
-| **200** | avg / med | `217.74 ms` / `164.26 ms` | **`92.42 ms` / `64.42 ms`** | `−57.6%` / `−60.8%` |
-| **200** | **p95** / max | `435.59 ms` / `6.79 s` | **`200.87 ms` / `1.29 s`** | **`−53.9%`** / `−81.0%` |
-| **200** | completed iters / errors | `2,477` / `0.00%` | **`3,433` / `0.00%`** | `+38.6%` |
-| **1,000** | avg / **p95** | `1.51 s` / `4.91 s` | **`1.29 s` / `3.81 s`** | `−14.6%` / **`−22.4%`** |
-| **1,000** | throughput / iters | `328.1 req/s` / `3,302` | **`350.7 req/s` / `5,234`** | `+6.9%` / `+58.5%` |
-| **1,000** | interrupted / errors | `101` / `0.00%` | **`52` / `0.00%`** | `−48.5%` |
+**Not a like-for-like comparison:** `k6-commerce.js` and `k6-public-catalog.js` hit **different endpoints and workloads** — `k6-commerce.js` calls **3 authenticated endpoints** (`/api/restaurants`, `/api/restaurants/R001`, and `/api/cart`, plus token `setup`/`teardown`, all uncached DB reads), whereas `k6-public-catalog.js` calls **2 anonymous public endpoints** (`/api/catalog/restaurants` and `/api/catalog/restaurants/R001`, no `/api/cart`, no auth, zero safety/user fields). Do **not** read these two tables as a before/after speedup on the same workload.
 
-*Honest note:* At `1,000` VUs, `p95` (`3.81 s`) still exceeded the `2 s` threshold because **both** runs plateaued at `1.7 MB/s` download bandwidth (`max = 23–24 s`) from a single local Windows `k6` client link, even while warm edge requests returned `X-Vercel-Cache: HIT` (`min = 38.84 ms`). Running `k6` from a cloud generator near `sin1`/`bom1` is needed to isolate true server-only `1,000`-VU limits. Kept because `200`-VU p95 dropped `53.9%`, `1,000`-VU p95 dropped `22.4%`, completed iterations jumped `58.5%`, and cross-user isolation is test-proven.
+| Stage (VUs) | Requests | Throughput | Errors | Avg | Median | p95 | Max | Status |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **200** | 6,866 | 263.7 req/s | `0.00%` (0) | `92.42 ms` | `64.42 ms` | **`200.87 ms`** | `1.29 s` | PASS (`6,866/6,866`; `3,433` iters) |
+| **1,000** | 10,517 | 350.7 req/s | `0.00%` (0) | `1.29 s` | `888.59 ms` | **`3.81 s`** | `23.19 s` | **p95 threshold crossed** (`> 2 s`; `5,234` iters, `52` interrupted; `0` HTTP errors) |
+
+*Likely explanation (not proven):* Both `1,000`-VU runs plateaued around `1.7 MB/s` received (`max = 23–24 s`) from a single local Windows `k6` client link, even while a single curl to `/api/catalog/restaurants/R001` returned `X-Vercel-Cache: HIT` (`194 ms` total). A local client bandwidth limit is a **likely explanation, not proven** — measuring from a cloud load generator near `sin1`/`bom1` would be needed to confirm or rule out server-side queuing.
 
 ### Small-Scale LLM Chat Smoke Test (`load/k6-llm.js` — 2 VUs, 2 iterations total)
 - `http_reqs`: `4` (`0.00%` failed), `checks`: `2/2` (`100%` returned `200` or graceful `429/503`)
@@ -399,12 +397,12 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
 | Unit tests (9 files) | `npx vitest run tests/unit` | **53 / 53 passed** |
-| Live Neon integration tests (4 files) | `npx vitest run tests/integration` | **7 / 7 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1) |
+| Live Neon integration tests (5 files) | `npx vitest run tests/integration` | **8 / 8 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1, `cache-isolation` 1) |
 | Live MCP E2E | `npm run test:mcp` | **Passed** (`14s`, exit `0`) |
 | 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`22s`, exit `0`) |
 | Live Genie multi-turn + approval gate | `npm run test:genie` | **Passed** |
 | Live Playwright E2E | `npm run test:e2e` | **1 / 1 passed** (`sign up → chat → approve → track`, `17.6s`) |
-| Production build | `npm run build` | **37 routes compiled, 0 errors** |
+| Production build | `npm run build` | **39 routes compiled, 0 errors** |
 
 ---
 

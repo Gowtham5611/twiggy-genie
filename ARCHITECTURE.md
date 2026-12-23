@@ -156,12 +156,14 @@ Eval users supply only a `city`, mapped to the arithmetic mean coordinates of it
 ### Edge Caching Separation (Safe by URL, Never by Cookie)
 - Because Vercel's CDN excludes `Cookie` from cache keys by default (and refuses to cache `Vary: Cookie`), dual-mode personalised routes (`GET /api/restaurants`, `GET /api/restaurants/[id]`) **cannot** safely use `s-maxage`.
 - **Truly public, edge-cached (`Cache-Control: public, s-maxage=60, stale-while-revalidate=300`):** `GET /api/catalog/restaurants` and `GET /api/catalog/restaurants/[id]` never read `Authorization` or `Cookie` and return zero user/safety fields. `GET /api/evals` uses `s-maxage=300, stale-while-revalidate=600`.
-- **Personalised / private / live (`Cache-Control: private, no-store`):** enforced both in route handlers and via `next.config.ts` `headers()` for `/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, `/api/health`, and `/mcp`. Cart, `preview_order`, and `place_order` always query live Postgres.
+- **MCP & personalised / private / live routes are uncached (`Cache-Control: private, no-store`):** enforced both in route handlers and via `next.config.ts` `headers()` for `/mcp`, `/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, and `/api/health`. Cart, `preview_order`, and `place_order` always query live Postgres.
+- **Note on UI pages:** `/explore` and `/restaurants/[id]` currently still fetch `/api/restaurants*` (uncached), not `/api/catalog/*`.
 - Verified by `tests/integration/cache-isolation.test.ts` (two users with different allergies on `R007`) and live Vercel header probes (`X-Vercel-Cache: HIT` on `/api/catalog/*` and `/api/evals`, `MISS` + `private, no-store` on `/api/restaurants/R001`, `/api/cart`, `/api/health`).
 
 ### k6 Load-Test Observations (23 December 2026)
-- `50` / `200` / `500` VUs on uncached `load/k6-commerce.js` achieved **`0.00%` HTTP errors** (`p95`: `404.04 ms` → `435.59 ms` → `1.39 s`, peak `458.2 req/s`).
-- With edge-cached `load/k6-public-catalog.js`: `200` VU `p95` dropped **`435.59 ms` → `200.87 ms`** (`−53.9%`, `0.00%` errors); `1,000` VU `p95` dropped **`4.91 s` → `3.81 s`** (`−22.4%`, completed iterations `3,302` → `5,234`, `0.00%` errors). Both `1,000`-VU runs saturated at `1.7 MB/s` from the single local `k6` client link.
+- **Uncached authenticated workload (`load/k6-commerce.js` — 3 endpoints: `/api/restaurants`, `/api/restaurants/R001`, `/api/cart`, all `private, no-store`):** `50` / `200` / `500` VUs achieved `0.00%` HTTP errors (`p95`: `404.04 ms` → `435.59 ms` → `1.39 s`, peak `458.2 req/s`); `1,000` VUs had `0.00%` HTTP errors with `p95 = 4.91 s` (`328.1 req/s`, `3,302` iters, `101` interrupted).
+- **Separate anonymous edge-cached workload (`load/k6-public-catalog.js` — 2 endpoints: `/api/catalog/restaurants`, `/api/catalog/restaurants/R001`, no `/api/cart`, no auth):** `200` VUs achieved `p95 = 200.87 ms` (`263.7 req/s`, `3,433` iters, `0.00%` errors); `1,000` VUs had `p95 = 3.81 s` (`350.7 req/s`, `5,234` iters, `52` interrupted, `0.00%` errors).
+- **Not a like-for-like speedup:** the two scripts hit different endpoints and workloads (3 authenticated endpoints incl. `/api/cart` vs 2 anonymous public endpoints). Both `1,000`-VU runs plateaued around `1.7 MB/s` received from one local Windows `k6` client; a local bandwidth ceiling is a **likely explanation, not proven**, and requires a cloud load generator near `sin1`/`bom1` to verify.
 
 ---
 

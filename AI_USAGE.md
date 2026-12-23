@@ -45,7 +45,7 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - Ran 15 fresh external MCP tasks live (`scripts/test-mcp-15-hidden.ts`: `15/15` passing).
   - Downloaded portable `k6 v2.4.0` after `winget` MSI stalled silently, ran 50/200/500/1,000 VU commerce read load stages + 2-VU LLM smoke test, and recorded honest numbers (including 1,000 VU p95 threshold crossing and Stage 2 initial TCP blip).
   - Rewrote `README.md` & `ARCHITECTURE.md` with accurate current state (14 tables, per-instance rate-limit note, honest metrics), scanned full git history for secrets, and drafted the 3-line summary.
-  - Checked Vercel CDN docs (cookies excluded from cache key by default, `Vary: Cookie` not cached), separated pure public `/api/catalog/*` routes for short-TTL edge caching, enforced `private, no-store` on all personalised/live endpoints, added `cache-isolation.test.ts`, verified live headers, and benchmarked `200` & `1,000` VUs before/after.
+  - Checked Vercel CDN docs (cookies excluded from cache key by default, `Vary: Cookie` not cached), separated pure public `/api/catalog/*` routes for short-TTL edge caching, kept MCP and all personalised/live endpoints uncached (`private, no-store`), added `cache-isolation.test.ts`, verified live headers, and corrected `README.md`/`ARCHITECTURE.md` to report `k6-commerce.js` and `k6-public-catalog.js` separately (not a like-for-like speedup; local bandwidth limit noted as likely explanation, not proven).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.
