@@ -56,12 +56,66 @@ export function ChatMarkdown({ text }: { text: string }) {
     }
   };
 
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx]!.trim();
     if (!line) {
       flushList(idx);
-      return;
+      continue;
     }
+
+    // Markdown table block: header | sep | rows...
+    if (
+      line.startsWith('|') &&
+      line.endsWith('|') &&
+      idx + 1 < lines.length &&
+      /^\|[\s:|-]+\|$/.test(lines[idx + 1]!.trim())
+    ) {
+      flushList(idx);
+      const parseRow = (r: string) =>
+        r
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+
+      const headers = parseRow(line);
+      const rows: string[][] = [];
+      let j = idx + 2;
+      while (j < lines.length && lines[j]!.trim().startsWith('|') && lines[j]!.trim().endsWith('|')) {
+        rows.push(parseRow(lines[j]!));
+        j++;
+      }
+      blocks.push(
+        <div key={`tbl_${idx}`} className="my-2 overflow-x-auto rounded-md border border-[var(--border)]">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="bg-[var(--paper-elevated)] font-ticket text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <tr>
+                {headers.map((h, hi) => (
+                  <th key={`th_${idx}_${hi}`} className="border-b border-[var(--border)] px-2.5 py-1.5 font-semibold">
+                    {renderInline(h, `th_${idx}_${hi}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => (
+                <tr key={`tr_${idx}_${ri}`} className="border-b border-[var(--border)] last:border-b-0">
+                  {row.map((cell, ci) => (
+                    <td key={`td_${idx}_${ri}_${ci}`} className="px-2.5 py-1.5 align-top">
+                      {renderInline(cell, `td_${idx}_${ri}_${ci}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      idx = j - 1;
+      continue;
+    }
+
     const bulletMatch = /^[-*•]\s+(.+)$/.exec(line);
     const numMatch = /^\d+\.\s+(.+)$/.exec(line);
     if (bulletMatch || numMatch) {
@@ -70,7 +124,7 @@ export function ChatMarkdown({ text }: { text: string }) {
           {renderInline((bulletMatch?.[1] ?? numMatch?.[1] ?? '').trim(), `l_${idx}`)}
         </li>,
       );
-      return;
+      continue;
     }
     flushList(idx);
     if (/^###?\s+/.test(line)) {
@@ -79,14 +133,14 @@ export function ChatMarkdown({ text }: { text: string }) {
           {renderInline(line.replace(/^###?\s+/, ''), `h_${idx}`)}
         </p>,
       );
-      return;
+      continue;
     }
     blocks.push(
       <p key={`p_${idx}`} className={idx > 0 ? 'mt-1.5 leading-relaxed' : 'leading-relaxed'}>
         {renderInline(line, `p_${idx}`)}
       </p>,
     );
-  });
+  }
 
   flushList(lines.length);
   return <div className="space-y-0.5 text-sm">{blocks}</div>;

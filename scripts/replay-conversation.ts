@@ -6,26 +6,31 @@ const OUT_DIR = path.resolve(process.cwd(), 'docs', 'screenshots');
 
 const RAW_ID_RE = /\b(?:D\d{4}|R\d{3})\b/;
 
-async function waitForReplyDone(page: import('@playwright/test').Page, prevCount: number, timeoutMs = 60_000) {
+async function waitForReplyDone(page: import('@playwright/test').Page, prevCount: number, timeoutMs = 65_000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const sendBtn = page.getByRole('button', { name: 'Send' });
-    const enabled = await sendBtn.isVisible().catch(() => false);
     const hasLoader = await page.locator('[role="status"]').isVisible().catch(() => false);
-    const msgCount = await page.locator('section div.max-w-\\[90\\%\\]').count();
-    if (msgCount >= prevCount + 2 && !hasLoader) {
-      // Wait briefly to confirm streaming finished
-      const lastText = (await page.locator('section div.max-w-\\[90\\%\\]').last().innerText()).trim();
-      if (lastText && lastText !== '…') {
-        const isDisabled = await page.locator('form input').isDisabled().catch(() => false);
-        if (!isDisabled || enabled) {
-          return lastText;
+    const inputEnabled = await page.locator('form input').isEnabled().catch(() => false);
+    const errorBanner = page.locator('section div.text-\\[var\\(--chilli\\)\\]').last();
+    const msgNodes = page.locator('section div.max-w-\\[90\\%\\]');
+    const msgCount = await msgNodes.count();
+
+    if (inputEnabled && !hasLoader && Date.now() - start > 1200) {
+      if (msgCount >= prevCount + 2) {
+        const lastText = (await msgNodes.last().innerText()).trim();
+        if (lastText && lastText !== '…') return lastText;
+      }
+      if (await errorBanner.isVisible().catch(() => false)) {
+        const errText = (await errorBanner.innerText()).trim();
+        if (errText && !/Judge Mode/i.test(errText)) {
+          return `[ERROR_BANNER] ${errText}`;
         }
       }
     }
     await page.waitForTimeout(400);
   }
-  throw new Error(`Timed out waiting for Genie reply after ${timeoutMs}ms`);
+  const snap = await page.locator('section').innerText().catch(() => '');
+  throw new Error(`Timed out waiting for Genie reply after ${timeoutMs}ms. Last UI:\n${snap.slice(-500)}`);
 }
 
 async function runReplay() {
@@ -37,8 +42,9 @@ async function runReplay() {
     const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await desktopCtx.newPage();
 
-    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /Launch Judge Mode/i }).waitFor({ state: 'visible' });
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page.getByRole('button', { name: /Launch Judge Mode/i }).waitFor({ state: 'visible', timeout: 20_000 });
+    await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(OUT_DIR, 'replay-home-desktop.png'), fullPage: false });
 
     await page.getByRole('button', { name: /Launch Judge Mode/i }).click();
@@ -133,8 +139,9 @@ async function runReplay() {
     });
     const mPage = await mobileCtx.newPage();
 
-    await mPage.goto(BASE_URL, { waitUntil: 'networkidle' });
-    await mPage.getByRole('button', { name: /Launch Judge Mode/i }).waitFor({ state: 'visible' });
+    await mPage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await mPage.getByRole('button', { name: /Launch Judge Mode/i }).waitFor({ state: 'visible', timeout: 20_000 });
+    await mPage.waitForTimeout(800);
     await mPage.screenshot({ path: path.join(OUT_DIR, 'replay-home-mobile.png'), fullPage: false });
 
     await mPage.getByRole('button', { name: /Launch Judge Mode/i }).click();

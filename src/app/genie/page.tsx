@@ -731,25 +731,21 @@ export default function GeniePage() {
                     </div>
                   )}
 
-                  <div
-                    className={`max-w-[90%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
-                      m.role === 'user'
-                        ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
-                        : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
-                    }`}
-                  >
-                    {m.role === 'assistant' ? (
-                      m.content ? (
+                  {(m.role === 'user' || m.content) && (
+                    <div
+                      className={`max-w-[90%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                        m.role === 'user'
+                          ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
+                          : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
+                      }`}
+                    >
+                      {m.role === 'assistant' ? (
                         <ChatMarkdown text={m.content} />
-                      ) : sending ? (
-                        '…'
                       ) : (
-                        ''
-                      )
-                    ) : (
-                      m.content
-                    )}
-                  </div>
+                        m.content
+                      )}
+                    </div>
+                  )}
                   {m.role === 'assistant' && (() => {
                     const conflict = extractLimitConflict(m.tool_trace);
                     if (!conflict) return null;
