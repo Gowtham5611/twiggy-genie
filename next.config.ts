@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: '/api/groups/:path*', headers: PRIVATE_NO_STORE },
       { source: '/api/groups', headers: PRIVATE_NO_STORE },
       { source: '/api/eval/:path*', headers: PRIVATE_NO_STORE },
+      { source: '/api/judge', headers: PRIVATE_NO_STORE },
       { source: '/api/health', headers: PRIVATE_NO_STORE },
       { source: '/api/restaurants/:path*', headers: PRIVATE_NO_STORE },
       { source: '/api/restaurants', headers: PRIVATE_NO_STORE },

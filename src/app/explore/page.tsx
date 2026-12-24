@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { CartSheet, type SheetCartState } from '@/components/CartSheet';
+import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
@@ -44,6 +46,18 @@ export default function ExplorePage() {
   const [note, setNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cart, setCart] = useState<SheetCartState | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/cart')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.cart) setCart(json.cart);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,48 +193,69 @@ export default function ExplorePage() {
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="kp-tilt-stage mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {restaurants.map((r) => (
               <Link
                 key={r.id}
                 href={`/restaurants/${r.id}`}
-                className="ticket-stamp flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 shadow-sm transition-colors hover:border-[var(--ink)]"
+                className="kp-card-3d ticket-stamp flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-4"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-display text-lg font-bold leading-snug">{r.name}</h2>
-                    <span
-                      className={`shrink-0 rounded px-2 py-0.5 font-ticket text-[10px] font-bold uppercase ${
-                        r.is_open
-                          ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
-                          : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
-                      }`}
-                    >
-                      {r.is_open ? 'OPEN' : 'CLOSED'}
-                    </span>
+                <div className="flex items-start gap-3">
+                  <DishArt name={r.top_dishes[0]?.name ?? r.name} cuisine={r.cuisine} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="truncate font-display text-base font-bold leading-snug">
+                        {r.name}
+                      </h2>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 font-ticket text-[10px] font-bold uppercase ${
+                          r.is_open
+                            ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                            : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                        }`}
+                      >
+                        {r.is_open ? 'OPEN' : 'CLOSED'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 font-ticket text-[11px] text-[var(--ink-muted)]">
+                      {r.cuisine} · ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
+                    </p>
+                    <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-muted)]">
+                      {r.untrusted_description}
+                    </p>
                   </div>
-                  <p className="mt-0.5 font-ticket text-xs text-[var(--ink-muted)]">
-                    {r.id} · {r.cuisine} · ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-xs text-[var(--ink-muted)]">
-                    {r.untrusted_description}
-                  </p>
                 </div>
 
-                <div className="mt-3 border-t border-dashed border-[var(--border)] pt-2 font-ticket text-[11px]">
+                <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2 font-ticket text-[11px]">
                   <span className="text-[var(--ink-muted)]">
                     {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
                   </span>
                   {r.top_dishes[0] && (
-                    <span className="float-right font-medium">
-                      from ₹{r.top_dishes[0].price}
-                    </span>
+                    <span className="font-bold">from ₹{r.top_dishes[0].price}</span>
                   )}
                 </div>
               </Link>
             ))}
           </div>
         )}
+
+        {cart && cart.items.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-[var(--ink)] px-4 py-2.5 font-ticket text-xs font-bold text-[var(--paper)] shadow-lg md:bottom-6"
+          >
+            <span>Ticket ({cart.items.reduce((s, i) => s + i.quantity, 0)})</span>
+            <span>₹{cart.total}</span>
+          </button>
+        )}
+
+        <CartSheet
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          cart={cart}
+          onCartUpdated={setCart}
+        />
       </main>
     </div>
   );

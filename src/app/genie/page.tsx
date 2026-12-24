@@ -2,8 +2,55 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CartSheet, type SheetCartState } from '@/components/CartSheet';
+import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
+
+const SUGGESTION_CHIPS = [
+  'Order something spicy under 300 in 30 minutes, no peanuts',
+  'Try adding Peanut Chikki (test allergen block)',
+  'Make it two',
+  'Swap it for something less spicy',
+  'Mujhe moongfali se allergy hai, kuch veg dikhao',
+  'Something nice',
+];
+
+function extractDishCards(trace?: ToolTraceEntry[] | null) {
+  if (!trace || trace.length === 0) return [];
+  const seen = new Set<string>();
+  const cards: Array<{
+    dish_id: string;
+    name: string;
+    price: number;
+    veg_type: string;
+    spice_level: number;
+    safety_status: string;
+    cuisine?: string;
+  }> = [];
+  for (const t of trace) {
+    if (t.isError) continue;
+    const out = t.output as Record<string, any> | null;
+    if (t.tool === 'search_restaurants' && Array.isArray(out?.restaurants)) {
+      for (const r of out.restaurants.slice(0, 3)) {
+        for (const d of (r.top_dishes ?? []).slice(0, 2)) {
+          if (seen.has(d.dish_id)) continue;
+          seen.add(d.dish_id);
+          cards.push({ ...d, cuisine: r.cuisine });
+          if (cards.length >= 4) return cards;
+        }
+      }
+    } else if (t.tool === 'get_menu' && Array.isArray(out?.menu)) {
+      for (const d of out.menu.slice(0, 4)) {
+        if (seen.has(d.dish_id)) continue;
+        seen.add(d.dish_id);
+        cards.push({ ...d, cuisine: out.restaurant?.cuisine });
+        if (cards.length >= 4) return cards;
+      }
+    }
+  }
+  return cards;
+}
 
 interface ToolTraceEntry {
   tool: string;
@@ -107,10 +154,18 @@ export default function GeniePage() {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
+  const [judgeMode, setJudgeMode] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const holdTimerRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setJudgeMode(new URLSearchParams(window.location.search).get('judge') === '1');
+    }
+  }, []);
 
   useEffect(() => {
     fetch('/api/chat')
@@ -420,6 +475,42 @@ export default function GeniePage() {
             )}
 
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
+              {judgeMode && (
+                <div className="ticket-stamp rounded-lg border-2 border-[var(--chilli)]/50 bg-[var(--chilli)]/5 p-3 font-ticket text-xs">
+                  <p className="font-bold uppercase tracking-widest text-[var(--chilli)]">
+                    Judge Mode · Guided 90s Walkthrough
+                  </p>
+                  <p className="mt-1 text-[var(--ink-muted)]">
+                    Fresh isolated demo account (veg · peanut-free · Bengaluru · ₹500). Tap each step:
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInput('Add one spicy veg dish under 300 and preview my order.')}
+                      className="rounded border border-[var(--leaf)]/50 bg-[var(--paper-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--leaf)]"
+                    >
+                      1. Safe Order
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInput('Add Peanut Chikki to my cart')}
+                      className="rounded border border-[var(--chilli)]/50 bg-[var(--paper-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--chilli)]"
+                    >
+                      2. Block Allergen
+                    </button>
+                    <span className="rounded border border-[var(--border)] bg-[var(--paper-elevated)] px-2.5 py-1 text-[11px] text-[var(--ink-muted)]">
+                      3. Hold to Stamp
+                    </span>
+                    <Link
+                      href="/orders"
+                      className="rounded border border-[var(--turmeric)]/50 bg-[var(--paper-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--turmeric)]"
+                    >
+                      4. Live Tracking →
+                    </Link>
+                  </div>
+                </div>
+              )}
+
               {messages.length === 0 && (
                 <div className="space-y-3">
                   {usuals.length > 0 && (
@@ -453,14 +544,20 @@ export default function GeniePage() {
                     </div>
                   )}
 
-                  <div className="rounded-lg border border-dashed border-[var(--border)] p-5 text-sm text-[var(--ink-muted)]">
-                    <p className="font-medium text-[var(--ink)]">Try asking:</p>
-                    <ul className="mt-2 list-disc space-y-1 pl-5">
-                      <li>&ldquo;Order something spicy under 300 that arrives in 30 minutes, no peanuts&rdquo;</li>
-                      <li>&ldquo;Make it two&rdquo; (after an item is added)</li>
-                      <li>&ldquo;Swap it for something less spicy&rdquo;</li>
-                      <li>&ldquo;Something nice&rdquo; (asks one clarifying question)</li>
-                    </ul>
+                  <div className="rounded-lg border border-dashed border-[var(--border)] p-4 text-sm text-[var(--ink-muted)]">
+                    <p className="font-medium text-[var(--ink)]">Tap a suggestion:</p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {SUGGESTION_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setInput(chip)}
+                          className="rounded-full border border-[var(--border)] bg-[var(--paper)] px-3 py-1.5 text-left text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -521,7 +618,7 @@ export default function GeniePage() {
                   )}
 
                   <div
-                    className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-[90%] whitespace-pre-wrap rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                       m.role === 'user'
                         ? 'bg-[var(--ink)] text-[var(--paper)]'
                         : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
@@ -529,6 +626,42 @@ export default function GeniePage() {
                   >
                     {m.content || (sending ? '…' : '')}
                   </div>
+                  {m.role === 'assistant' && (() => {
+                    const dishCards = extractDishCards(m.tool_trace);
+                    if (dishCards.length === 0) return null;
+                    return (
+                      <div className="mt-2 grid w-full max-w-[92%] gap-2 sm:grid-cols-2">
+                        {dishCards.map((d) => {
+                          const blocked = d.safety_status !== 'safe';
+                          return (
+                            <button
+                              key={`${m.id}_${d.dish_id}`}
+                              type="button"
+                              disabled={blocked}
+                              onClick={() =>
+                                setInput(`Add ${d.name} (${d.dish_id}) and preview my order.`)
+                              }
+                              className={`kp-card-3d flex items-center gap-2.5 rounded-lg border p-2 text-left font-ticket text-[11px] ${
+                                blocked
+                                  ? 'cursor-not-allowed border-[var(--chilli)]/40 bg-[var(--chilli)]/5 opacity-70'
+                                  : 'border-[var(--border)] bg-[var(--paper-elevated)] hover:border-[var(--ink)]'
+                              }`}
+                            >
+                              <DishArt name={d.name} cuisine={d.cuisine} blocked={blocked} />
+                              <div className="min-w-0 flex-1">
+                                <p className={`truncate font-semibold ${blocked ? 'line-through' : ''}`}>
+                                  {d.name}
+                                </p>
+                                <p className="text-[10px] text-[var(--ink-muted)]">
+                                  ₹{d.price} · spice {d.spice_level}/5 · {blocked ? '✕ BLOCKED' : '✓ TAP TO ADD'}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
 
@@ -669,6 +802,9 @@ export default function GeniePage() {
                       <span>TOTAL</span>
                       <span>₹{cart.total}</span>
                     </div>
+                    <p className="pt-1 text-center text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Demo order, no payment
+                    </p>
                   </div>
                 </div>
               )}
@@ -745,6 +881,31 @@ export default function GeniePage() {
               </div>
             )}
           </aside>
+
+          {/* Mobile floating Ticket / Cart bottom sheet button */}
+          {cart && cart.items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-[var(--ink)] px-4 py-2.5 font-ticket text-xs font-bold text-[var(--paper)] shadow-lg lg:hidden"
+            >
+              <span>Ticket ({cart.items.reduce((s, i) => s + i.quantity, 0)})</span>
+              <span>₹{cart.total}</span>
+            </button>
+          )}
+          <CartSheet
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            cart={cart as SheetCartState | null}
+            onCartUpdated={(next) => {
+              setCart(next);
+              setPendingPreview(null);
+            }}
+            onOrderPlaced={(o) => {
+              setPlacedOrder(o);
+              setPendingPreview(null);
+            }}
+          />
         </main>
       )}
     </div>
