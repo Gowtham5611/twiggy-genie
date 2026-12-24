@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import { BottomTabs } from '@/components/BottomTabs';
+import { FoodBackground3D } from '@/components/FoodBackground3D';
 import { PwaRegister } from '@/components/PwaRegister';
 import './globals.css';
 
@@ -46,8 +47,9 @@ export default function RootLayout({
       lang="en"
       className={`${dmSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="kp-bottom-pad min-h-screen antialiased">
+      <body className="kp-bottom-pad relative min-h-screen antialiased">
         <PwaRegister />
+        <FoodBackground3D />
         {children}
         <BottomTabs />
       </body>
