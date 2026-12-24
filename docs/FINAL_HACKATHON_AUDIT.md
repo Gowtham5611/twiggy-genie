@@ -29,8 +29,14 @@ Next.js 16.5.3 (App Router) + TypeScript strict + Neon PostgreSQL (Drizzle ORM, 
 - Bonus features: **Hinglish/Devanagari**, **Voice in/out** (button-only approval), **Your Usual** (live safety re-check), **Group Orders** (shared expiring link, per-guest safety, organiser conflict warning & ack, no token leak), **Judge Mode** (90s isolated demo account), **Safety Passport**, **PWA**, **URL-separated safe edge caching**.
 
 ## 4. Features Not Completed / Blocked
-- **Fresh 40-intent Gemini eval rerun & live `fallback_used=false` check:** Blocked by external credential error (`GOOGLE_GENERATIVE_AI_API_KEY` returns `HTTP 401 UNAUTHENTICATED / ACCESS_TOKEN_TYPE_UNSUPPORTED` on `generativelanguage.googleapis.com`). Groq fallback works live.
+- **Fresh 40-intent Gemini eval rerun & live `fallback_used=false` check:** Blocked by external credential error (`GOOGLE_GENERATIVE_AI_API_KEY` is a `53`-char `AQ.` key returning **`HTTP 401 UNAUTHENTICATED / ACCESS_TOKEN_TYPE_UNSUPPORTED`** on both `GET /v1beta/models` and `POST .../generateContent`, with no conflicting env vars). Groq fallback works live, with **`12 / 100` RPD remaining** (resets in ~`21h`), so a full 40-intent rerun cannot complete honestly until Gemini is fixed or Groq resets.
 - **Persistent distributed rate limiter (Redis/KV):** Intentionally omitted to avoid extra moving parts at hackathon scale; current limiter is in-memory per serverless instance.
+
+## 4b. Final-Round Release Verification (Live `a18b49e` + Focus 1–6)
+- **GitHub Actions CI on `a18b49e`:** `completed` · **`success`** (`https://github.com/Gowtham5611/twiggy-genie/actions/runs/51636258795`).
+- **Live production smoke (`scripts/verify-prod-a18b49e.ts`):** `eval_token_ok: true`, `r001_allergen_data_status: "verified"` (`Cache-Control: private, no-store` on `/api/restaurants/R001`), `cart_total: 373`, `order_placed_status: "PLACED"`, `track_ok: true`, `cancel_ok: true`, `error_401_ok: true`, `error_404_ok: true`, `safety_passport_ui_ok: true` (cross-contamination disclaimer visible on `/restaurants/R001`), `evals_page_ok: true`, `signup_page_ok: true`, `login_page_ok: true`.
+- **Repeatable 90s Judge Demo (`scripts/run-judge-demo.ts`):** **`passed: true` in `2,507 ms`** through live `/mcp` (fresh user → `search_restaurants` `min_spice:3` → safe *Pani Puri* → rejected *Chettinad Chicken* `DIET_VIOLATION` → qty `1 → 2` → `preview_order` `cfm_` → `place_order` `PLACED` → `track_order` → `cancel_order`).
+- **Focus 2 regression suite (`tests/unit/agent-quality-regression.test.ts`):** **`7/7` passed** (multi-turn cart summary, tighten-only diet, Jain + egg exclusion, LLM `extra_allergens` union + `"nuts"` expansion, budget relaxation + delivery-fee boundaries, approval parser + voice block, `acknowledge_high_value` stripped from shared Gemini/Groq tool schema).
 
 ## 5. Security Improvements
 - Batched `listOrders()` avoids query amplification.
@@ -61,10 +67,12 @@ See full breakdown in `docs/EVALUATION_REPORT.md`:
 `npm run build` — **PASSED (`44s`, 0 errors, all 41 routes built cleanly)**; `npx tsc --noEmit` — **0 errors**.
 
 ## 11. Backend & Automated Test Results
-- `npx vitest run tests/unit`: **`87/87` passed** (`13` files)
+- `npx vitest run tests/unit`: **`94/94` passed** (`14` files, incl. `agent-quality-regression.test.ts` `7/7`)
 - `npx vitest run tests/integration`: **`14/14` passed** (`9` files, live Neon DB)
 - `npx tsx scripts/test-mcp-e2e.ts`: **ALL 8 checks passed** (live `/mcp`)
 - `npx tsx scripts/test-mcp-15-hidden.ts`: **`15/15` passed** (live `/mcp`)
+- `npx tsx scripts/verify-prod-a18b49e.ts`: **All 12 live production checks passed**
+- `npx tsx scripts/run-judge-demo.ts`: **Passed end-to-end in `2,507 ms` (live `/mcp`)**
 - **Lighthouse mobile (`13.9.1`, live `/`):** **Perf `96` · A11y `96` · Best Practices `96` · SEO `100`** (`FCP 1.2s`, `LCP 1.2s`, `CLS 0`, `TBT 220ms`)
 
 ## 12. Deployment Status
