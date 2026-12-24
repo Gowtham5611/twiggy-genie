@@ -46,12 +46,14 @@ async function main() {
       // Judge Mode button creates fresh isolated account -> /genie?judge=1
       await page.getByRole('button', { name: /Launch Judge Mode/i }).click();
       await page.waitForURL(/\/genie\?judge=1/, { timeout: 20_000 });
-      await page.waitForLoadState('networkidle');
+      await page.getByRole('heading', { name: 'Genie Order Desk' }).waitFor({ timeout: 20_000 });
+      await page.getByText(/Judge Mode · Guided 90s Walkthrough/i).waitFor({ timeout: 10_000 });
       await checkNoHScroll(page, 'genie-mobile');
       await page.screenshot({ path: path.join(SHOT_DIR, 'genie-mobile.png'), fullPage: false });
 
       // Explore mobile
       await page.goto(`${BASE_URL}/explore`, { waitUntil: 'networkidle' });
+      await page.getByRole('link', { name: /OPEN/i }).first().waitFor({ timeout: 15_000 });
       await checkNoHScroll(page, 'explore-mobile');
       await page.screenshot({ path: path.join(SHOT_DIR, 'explore-mobile.png'), fullPage: false });
 
@@ -84,7 +86,7 @@ async function main() {
       await page.getByText(/STAMPED · PLACED/i).waitFor({ timeout: 15_000 });
       await page.getByRole('link', { name: /Track Live Order/i }).click();
       await page.waitForURL(/\/orders/, { timeout: 15_000 });
-      await page.waitForLoadState('networkidle');
+      await page.getByText(/PLACED|ACCEPTED|PREPARING|OUT_FOR_DELIVERY|DELIVERED/i).first().waitFor({ timeout: 15_000 });
       await checkNoHScroll(page, 'orders-mobile');
       await page.screenshot({ path: path.join(SHOT_DIR, 'orders-mobile.png'), fullPage: false });
 
@@ -103,11 +105,12 @@ async function main() {
 
       await page.getByRole('button', { name: /Launch Judge Mode/i }).click();
       await page.waitForURL(/\/genie\?judge=1/, { timeout: 20_000 });
-      await page.waitForLoadState('networkidle');
+      await page.getByRole('heading', { name: 'Genie Order Desk' }).waitFor({ timeout: 20_000 });
       await checkNoHScroll(page, 'genie-desktop');
       await page.screenshot({ path: path.join(SHOT_DIR, 'genie-desktop.png'), fullPage: false });
 
       await page.goto(`${BASE_URL}/explore`, { waitUntil: 'networkidle' });
+      await page.getByRole('link', { name: /OPEN/i }).first().waitFor({ timeout: 15_000 });
       await checkNoHScroll(page, 'explore-desktop');
       await page.screenshot({ path: path.join(SHOT_DIR, 'explore-desktop.png'), fullPage: false });
 
@@ -116,6 +119,7 @@ async function main() {
       await page.screenshot({ path: path.join(SHOT_DIR, 'group-desktop.png'), fullPage: false });
 
       await page.goto(`${BASE_URL}/orders`, { waitUntil: 'networkidle' });
+      await page.getByText(/No tickets|PLACED|ACCEPTED|PREPARING|OUT_FOR_DELIVERY|DELIVERED/i).first().waitFor({ timeout: 15_000 });
       await checkNoHScroll(page, 'orders-desktop');
       await page.screenshot({ path: path.join(SHOT_DIR, 'orders-desktop.png'), fullPage: false });
 

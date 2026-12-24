@@ -11,9 +11,9 @@ export default function HomePage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--paper-elevated)] px-3 py-1 font-ticket text-[11px] uppercase tracking-widest text-[var(--leaf)]">
-              <span className="h-2 w-2 rounded-full bg-[var(--leaf)]" />
-              The Kitchen Pass · Remote MCP + Safety Engine
+            <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--paper-elevated)] px-3 py-1 font-ticket text-[10px] uppercase tracking-wider text-[var(--leaf)] sm:text-[11px] sm:tracking-widest">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--leaf)]" />
+              <span>The Kitchen Pass · MCP + Safety</span>
             </div>
 
             <h1 className="font-display text-4xl font-bold tracking-tight sm:text-6xl">
