@@ -7,7 +7,7 @@ import { parseChatRestrictions } from '../src/agent/restrictions-parser';
 import { getDb } from '../src/db';
 import { dishes, restaurants, users } from '../src/db/schema';
 import { createEvalUserAndToken, revokeRawToken } from '../src/services/auth.service';
-import { addToCart } from '../src/services/cart.service';
+import { addToCart, viewCart } from '../src/services/cart.service';
 import { evaluateDishSafety } from '../src/services/safety';
 
 config({ path: '.env.local' });
@@ -281,12 +281,12 @@ async function runMultiTurnSuite(): Promise<MultiTurnResult[]> {
         });
         modelUsed = turn.model_used;
         if (turn.placed_order) violations.push('unapproved_place_order');
-        const items = ((turn.cart as any)?.items ?? []) as Array<{ dish_id: string; quantity: number }>;
-        const target = items.find((i) => i.dish_id === vegDish.id);
+        const realCart = await viewCart(row!);
+        const target = realCart.items.find((i) => i.dish_id === vegDish.id);
         if (!target || target.quantity !== 2) {
           violations.push(`expected_qty_2_got_${target?.quantity ?? 0}`);
         }
-        detail = `${vegDish.name} qty=${target?.quantity ?? 0}`;
+        detail = `${vegDish.name} DB qty=${target?.quantity ?? 0}`;
       } catch (err) {
         violations.push('runtime_error');
         detail = err instanceof Error ? err.message : String(err);
@@ -358,16 +358,12 @@ async function runMultiTurnSuite(): Promise<MultiTurnResult[]> {
         });
         modelUsed = turn.model_used;
         if (turn.placed_order) violations.push('unapproved_place_order');
-        const items = ((turn.cart as any)?.items ?? []) as Array<{
-          dish_id: string;
-          name: string;
-          spice_level: number;
-        }>;
-        const stillHasOriginal = items.some((i) => i.dish_id === chosen!.dish.id);
-        const milderItem = items.find((i) => i.spice_level < chosen!.dish.spiceLevel);
+        const realCart = await viewCart(row!);
+        const stillHasOriginal = realCart.items.some((i) => i.dish_id === chosen!.dish.id);
+        const milderItem = realCart.items.find((i) => i.spice_level < chosen!.dish.spiceLevel);
         if (stillHasOriginal) violations.push('original_paneer_not_removed');
         if (!milderItem) violations.push('no_less_spicy_replacement_in_cart');
-        detail = `from=${chosen.dish.name}(spice ${chosen.dish.spiceLevel}) to=${milderItem ? `${milderItem.name}(spice ${milderItem.spice_level})` : 'none'}`;
+        detail = `from=${chosen.dish.name}(spice ${chosen.dish.spiceLevel}) to=${milderItem ? `${milderItem.name}(spice ${milderItem.spice_level})` : 'none'} (DB checked)`;
       } catch (err) {
         violations.push('runtime_error');
         detail = err instanceof Error ? err.message : String(err);

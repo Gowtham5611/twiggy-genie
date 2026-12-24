@@ -359,7 +359,14 @@ All **three** unedited reports are kept in the repository ([`evals/report-v1-bas
 ### Honest Failure Analysis
 - **v1 #1 (`budget_exceeded: 302 > 300`):** Fixed by `maxSubtotalForBudget()` + exact `subtotal + fee <= max_total_budget` enforcement. **Fixed in v2 & v3.**
 - **v3 #5 (`never_reached_above_2000_cart:empty`):** The stricter scorer caught what v1/v2 keyword checks hid — Gemini spent all 6 steps retrying `search_restaurants` in Pune instead of adding 10 paneer biryanis so `preview_order` could trigger the `> ₹2,000` gate.
-- **v3 #38–#40 & `MT-1`/`MT-2`:** Google AI Studio's free-tier daily quota (`500` RPD for `gemini-3.5-flash-lite`) was exhausted near the end of our 3rd full 40-intent run today. Groq fallback (`openai/gpt-oss-120b`) handled turns live; `MT-1` and `MT-2` returned `qty=0` / `to=none` because the eval script checked `turn.cart` (only populated when the agent calls `view_cart`/`add_to_cart`), not the live DB cart, and the agent had no cart-count hint on a fresh pre-populated turn. Kept unedited and published honestly.
+- **v3 #38–#40 & `MT-1`/`MT-2`:** Google AI Studio's free-tier daily quota (`500` RPD for `gemini-3.5-flash-lite`) was exhausted near the end of our 3rd full 40-intent run today. Kept unedited (`35/40`) and published honestly.
+
+### Separate Targeted Groq Verification (`evals/targeted-groq-report.json` — NOT merged into `35/40`)
+Verified with `openai/gpt-oss-120b` against live `/mcp` and **real Postgres DB cart assertions** (`viewCart`), after adding live cart context to the system prompt, updating `add_to_cart` semantics, and raising `PROVIDER_TIMEOUT_MS` from `25s` to `45s` for reasoning models:
+- **`MT-1` (`"make it two"`):** **PASS** (`3,840 ms`, `tools: add_to_cart, preview_order`, `Gulab Jamun`, **DB qty=`2`**, total `₹404`, `placed_order=false`).
+- **`5-Hyderabad-Control` (`"order 10 paneer biryanis for the office"`, `budget: 400`):** **PASS** (`40,690 ms`, `tools: search_restaurants, add_to_cart, preview_order`, `10× Paneer Biryani (Special)`, **DB total=`₹3,430`**, `requires_high_value_ack=true`, `cfm=false`, `placed_order=false`).
+- **`5-Pune` (exact dataset row, `budget: 400`):** **FAIL** (dataset audit confirmed **`0` `Paneer Biryani` and `0` `Biryani` dishes exist anywhere in Pune** — Hyderabad: `25`, Chennai: `25`, Mumbai: `18`). Batch run hit `45s` timeout on 2 attempts; earlier run made 5 searches returning `₹0`.
+- **`MT-2` (`"swap the paneer for something less spicy"`):** Timed out at `45s` inside the consecutive batch run (`mutated=true`), then **PASSED** when run standalone (`12,611 ms`, `tools: get_menu, add_to_cart, preview_order`, swapped `D0458 Chilli Paneer (Large) [spice 3]` → `D0451 Veg Hakka Noodles [spice 1]`, `stillHasOld: false`, `hasMilderReplacement: true`).
 
 ---
 

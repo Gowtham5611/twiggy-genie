@@ -74,7 +74,16 @@ Workspace: `C:\Projects\AJ`
   - Created synthetic demo user `demo@twiggy-eval.example` / `DemoPass#2026` (live `POST /api/auth/login` → `200`).
   - Upgraded `evals/run-evals.ts` to strict state-based scoring (`v3-strict-state-based`), preserved `evals/report-v2-phase5.json`, ran all 40 intents + 2 multi-turn checks: **`35/40 (87.5%)`**, `1` constraint fail (`never_reached_above_2000_cart:empty` on #5), `0` safety/ETA/injection violations, `4` transient/RPD errors (`gemini-3.5-flash-lite` hit `500` RPD free-tier daily cap on #38–#40), `MT-1`/`MT-2` `0/2` (Groq fallback ran; eval script checked `turn.cart` instead of live DB cart). All 3 reports published unedited in `README.md` and `/evals`.
 
-## Next (P1 Gate Review → P2 Judge Mode & UI Polish)
+- **Option 1 Follow-Up (Dec 24 AM — before P2):**
+  - Failing tests first: `tests/unit/option1-parser-bugs.test.ts` (`8/8` RED → `8/8` GREEN; `11` files / `79/79` unit tests passing): Devanagari allergens (`मुझे मूंगफली से एलर्जी है`, etc.), plural `"rashes"` (`"peanuts and shellfish give me rashes"`), and cross-sentence `"also"` carry-forward (`"avoid gluten. also dairy"`).
+  - Live cart summary injected into Genie system prompt via MCP `view_cart` on every turn; `add_to_cart` incremental semantics clarified; general quantity/missing-dish search rule added; `PROVIDER_TIMEOUT_MS` raised `25s → 45s` after `[genie-provider-error]` proved reasoning-model timeouts happened post-`add_to_cart` (`mutated=true`).
+  - Confirmed `evals/run-evals.ts` checks real DB cart (`viewCart`) on `MT-1`/`MT-2`.
+  - Dataset finding: Pune has **0** `Paneer Biryani` / **0** `Biryani` dishes (Hyderabad: `25`, Chennai: `25`, Mumbai: `18`).
+  - Verified clean incognito Playwright demo login (`demo@twiggy-eval.example` → `/genie` → `/profile` checked `Bengaluru`, `veg`, `peanut`).
+  - Verified GitHub Actions CI green on both `718379d` (`51384233877`) and `ce10368` (`51388202046`).
+  - Saved separate unedited targeted Groq report `evals/targeted-groq-report.json` (`2/4`: `MT-1` PASS, `5-Hyderabad-Control` PASS, `5-Pune` FAIL, `MT-2` timed out in batch `mutated=true`) + standalone `MT-2` re-check **PASS** (`12,611 ms`, `D0458 Chilli Paneer [spice 3]` → `D0451 Veg Hakka Noodles [spice 1]`). `evals/latest-report.json` (`35/40`) untouched.
+
+## Next (Ready for P2 — Judge Mode & UI Polish)
 - Honest note before P2: P1.2 strict evals ran and revealed real failures (`#5`, `MT-1`, `MT-2`, and Gemini's 500 RPD daily cap). Incognito browser login verification for `demo@twiggy-eval.example` can be checked with Playwright in P2. Do NOT claim `#5` or `MT-1`/`MT-2` passed yet!
 
 ## Known Bugs / Dataset Quirks to Handle

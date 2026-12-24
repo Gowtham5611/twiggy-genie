@@ -355,7 +355,7 @@ export function registerTwiggyTools(server: McpServer): void {
     {
       title: 'Add Dish to Cart',
       description:
-        'Add a dish by dish_id to the user cart (or swap an existing dish). Enforces open-restaurant, diet (incl. egg allergen for veg/jain), allergen synonyms, and name-implied allergen checks. Returns structured errors with safe_alternatives when rejected.',
+        'Add a dish by dish_id to the user cart (or swap an existing dish). Note: quantity is ADDED to any existing quantity for the same dish_id (e.g., if qty is already 1, pass quantity: 1 to make it 2). Enforces open-restaurant, diet (incl. egg allergen for veg/jain), allergen synonyms, and name-implied allergen checks. Returns structured errors with safe_alternatives when rejected.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

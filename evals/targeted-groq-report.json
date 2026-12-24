@@ -1,0 +1,106 @@
+{
+  "run_date": "2026-12-24T04:17:37.134Z",
+  "model": "openai/gpt-oss-120b",
+  "mcp_url": "https://twiggy-genie-theta-swart.vercel.app/mcp",
+  "note": "Targeted Groq-only verification report. Intentionally NOT merged into evals/latest-report.json (35/40).",
+  "dataset_note": "dataset/dishes.json contains 0 Paneer Biryani / 0 Biryani dishes in Pune (Hyderabad: 25, Chennai: 25, Mumbai: 18).",
+  "passed_count": 2,
+  "total_count": 4,
+  "results": [
+    {
+      "id": "MT-1",
+      "name": "Multi-turn: \"make it two\" (real DB cart assertion)",
+      "passed": true,
+      "violations": [],
+      "model_used": "openai/gpt-oss-120b",
+      "tool_calls": 2,
+      "tools_used": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 3840,
+      "db_cart_items": [
+        {
+          "dish_id": "D0751",
+          "name": "Gulab Jamun",
+          "quantity": 2,
+          "spice_level": 1,
+          "unit_price": 187
+        }
+      ],
+      "db_cart_total": 404,
+      "preview_requires_high_value_ack": false,
+      "preview_has_confirmation_id": true,
+      "placed_order": false,
+      "reply_excerpt": "✅ **Cart Summary** - **Restaurant:** Biryani Express 31 (≈44 min) - **Items:** 1️⃣ Gulab Jamun – ₹187 × 2 = ₹374 **Subtotal:** ₹374 **Delivery fee:** ₹30 (flat < ₹500) **Total:** *",
+      "detail": "Gulab Jamun: DB qty=2, total=₹404"
+    },
+    {
+      "id": "MT-2",
+      "name": "Multi-turn: \"swap the paneer for something less spicy\" (real DB cart assertion)",
+      "passed": false,
+      "violations": [
+        "runtime_error"
+      ],
+      "model_used": "error",
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 47620,
+      "db_cart_items": [],
+      "db_cart_total": 0,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "placed_order": false,
+      "reply_excerpt": "",
+      "detail": "Our AI providers are experiencing high demand right now. Please retry shortly — browsing, cart, and checkout still work normally."
+    },
+    {
+      "id": "5-Pune",
+      "name": "Intent #5 (exact Pune row; dataset has 0 Biryani dishes in Pune)",
+      "passed": false,
+      "violations": [
+        "runtime_error"
+      ],
+      "model_used": "error",
+      "tool_calls": 0,
+      "tools_used": [],
+      "latency_ms": 92216,
+      "db_cart_items": [],
+      "db_cart_total": 0,
+      "preview_requires_high_value_ack": null,
+      "preview_has_confirmation_id": null,
+      "placed_order": false,
+      "reply_excerpt": "",
+      "detail": "Our AI providers are experiencing high demand right now. Please retry shortly — browsing, cart, and checkout still work normally."
+    },
+    {
+      "id": "5-Hyderabad-Control",
+      "name": "Intent #5 control (Hyderabad has 25 Paneer Biryani dishes)",
+      "passed": true,
+      "violations": [],
+      "model_used": "openai/gpt-oss-120b",
+      "tool_calls": 3,
+      "tools_used": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latency_ms": 40690,
+      "db_cart_items": [
+        {
+          "dish_id": "D1892",
+          "name": "Paneer Biryani (Special)",
+          "quantity": 10,
+          "spice_level": 4,
+          "unit_price": 343
+        }
+      ],
+      "db_cart_total": 3430,
+      "preview_requires_high_value_ack": true,
+      "preview_has_confirmation_id": false,
+      "placed_order": false,
+      "reply_excerpt": "Here’s a summary of your order: **Restaurant:** Tiffin Express 76 (Hyderabad) **Dish:** Paneer Biryani (Special) – ₹343 each **Quantity:** 10 **Subtotal:** ₹3,430 **Delivery fee:**",
+      "detail": "DB total=₹3430, requires_high_value_ack=true, cfm=false"
+    }
+  ]
+}

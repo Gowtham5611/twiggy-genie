@@ -49,6 +49,10 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
 - **2026-12-23 Night (P0 & P1 Hardening):**
   - **P0 (`09c5d61`):** TDD red→green across all 5 safety bugs (`18/18` RED → `18/18` GREEN): multi-allergen/misspelling/Hinglish clause parser, LLM `extra_allergens` union-only second net, `expandAllergen("nuts")` blocking both `peanut` and `tree_nut`, `max_eta_minutes` DB/service/MCP/agent enforcement (fixing `"within 60 minutes"` → ₹60), and third-party stricter-rule disclosure note.
   - **P1 (`718379d` + v3 Strict Evals):** Added `.github/workflows/ci.yml`, caught & fixed `address-eta` bug (`resolveAddressCoords` RED → GREEN), proved live Groq fallback with invalid Gemini key, created synthetic demo account `demo@twiggy-eval.example`, upgraded `evals/run-evals.ts` to strict state-based scoring, preserved v1 & v2 reports, and published the unedited v3 report (`35/40 = 87.5%`, real failure on #5, `MT-1`/`MT-2` `0/2`, Gemini `500` RPD limit hit on #38–#40).
+- **2026-12-24 AM (Option 1 — Parser, Cart Context, CI, Incognito Login, Separate Groq Report):**
+  - TDD red→green on `tests/unit/option1-parser-bugs.test.ts` (`8/8` RED → `8/8` GREEN): Devanagari allergens/cues, plural `rashes`, cross-sentence `also` continuation.
+  - Added live MCP `view_cart` summary to Genie system prompt, clarified incremental `add_to_cart`, updated `evals/run-evals.ts` DB assertions, added safe `[genie-provider-error]` logging, and raised `PROVIDER_TIMEOUT_MS` `25s → 45s` after confirming post-mutation timeouts on Groq.
+  - Audited dataset: Pune has `0` Biryani dishes (Hyderabad `25`, Chennai `25`, Mumbai `18`). Verified incognito Playwright demo login and green GitHub Actions CI. Saved separate `evals/targeted-groq-report.json` (`MT-1` & `5-Hyderabad-Control` PASS, `5-Pune` FAIL, `MT-2` PASS standalone) without modifying `evals/latest-report.json` (`35/40`).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.
