@@ -168,13 +168,19 @@ async function runReplay() {
     const mobileScrollOk = await mPage.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
+    const sendBtnBox = await mPage.getByRole('button', { name: 'Send' }).boundingBox();
+    const sendBtnInsideViewport = Boolean(sendBtnBox && sendBtnBox.x + sendBtnBox.width <= 380);
     await mPage.screenshot({ path: path.join(OUT_DIR, 'replay-mobile.png'), fullPage: false });
+    await mPage.locator('section div.max-w-\\[90\\%\\]').last().scrollIntoViewIfNeeded().catch(() => {});
+    await mPage.waitForTimeout(200);
+    await mPage.screenshot({ path: path.join(OUT_DIR, 'replay-mobile-reply.png'), fullPage: false });
 
     report.mobile = {
       header_badge: mobileBadge,
       loader_seen: loaderSeenMobile,
       raw_ids_in_reply1: RAW_ID_RE.test(mReply1),
       no_horizontal_scroll: mobileScrollOk,
+      send_button_inside_380px: sendBtnInsideViewport,
       reply1_preview: mReply1.slice(0, 260),
     };
     await mobileCtx.close();

@@ -87,7 +87,7 @@ export function ChatMarkdown({ text }: { text: string }) {
         j++;
       }
       blocks.push(
-        <div key={`tbl_${idx}`} className="my-2 overflow-x-auto rounded-md border border-[var(--border)]">
+        <div key={`tbl_${idx}`} className="my-2 w-full max-w-full overflow-x-auto rounded-md border border-[var(--border)]">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="bg-[var(--paper-elevated)] font-ticket text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
               <tr>

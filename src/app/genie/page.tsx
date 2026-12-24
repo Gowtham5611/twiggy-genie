@@ -543,9 +543,9 @@ export default function GeniePage() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1fr_360px] lg:px-6">
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
           {/* Left: Streaming Genie Chat */}
-          <section className="flex min-h-[70vh] flex-col rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] shadow-sm">
+          <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
               <div>
                 <h1 className="font-display text-lg font-bold">Genie Order Desk</h1>
@@ -733,7 +733,7 @@ export default function GeniePage() {
 
                   {(m.role === 'user' || m.content) && (
                     <div
-                      className={`max-w-[90%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                      className={`max-w-[90%] min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                         m.role === 'user'
                           ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
                           : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
@@ -892,7 +892,7 @@ export default function GeniePage() {
           </section>
 
           {/* Right: Live Kitchen Pass Cart Ticket */}
-          <aside className="flex flex-col gap-4">
+          <aside className="flex min-w-0 flex-col gap-4">
             <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-4 font-ticket text-sm shadow-sm">
               <div className="flex items-center justify-between border-b border-dashed border-[var(--border)] pb-2">
                 <span className="text-xs font-bold uppercase tracking-widest">
