@@ -83,8 +83,20 @@ Workspace: `C:\Projects\AJ`
   - Verified GitHub Actions CI green on both `718379d` (`51384233877`) and `ce10368` (`51388202046`).
   - Saved separate unedited targeted Groq report `evals/targeted-groq-report.json` (`2/4`: `MT-1` PASS, `5-Hyderabad-Control` PASS, `5-Pune` FAIL, `MT-2` timed out in batch `mutated=true`) + standalone `MT-2` re-check **PASS** (`12,611 ms`, `D0458 Chilli Paneer [spice 3]` → `D0451 Veg Hakka Noodles [spice 1]`). `evals/latest-report.json` (`35/40`) untouched.
 
-## Next (Ready for P2 — Judge Mode & UI Polish)
-- Honest note before P2: P1.2 strict evals ran and revealed real failures (`#5`, `MT-1`, `MT-2`, and Gemini's 500 RPD daily cap). Incognito browser login verification for `demo@twiggy-eval.example` can be checked with Playwright in P2. Do NOT claim `#5` or `MT-1`/`MT-2` passed yet!
+- **UI Redesign (`ui-redesign` → merged to `main` `1130d60`, Dec 24 AM):**
+  - App-like mobile-first (`380px`) Kitchen Pass UI: sticky `BottomTabs`, slide-up `CartSheet` with steppers/fees/total/`"Demo order, no payment"` press-and-hold stamp, bespoke inline SVG `DishArt`, lazy CSS 3D `Hero3D` ticket with reduced-motion fallback, tappable dish cards & suggestion chips in `/genie`, large 5-station SSE tracking timeline in `/orders`.
+  - **Judge Mode (`POST /api/judge`):** rate-limited (`5/min/IP`), creates fresh isolated demo account (`veg`, `peanut`, `Bengaluru`, `₹500`) + guided 4-step walkthrough at `/genie?judge=1`.
+  - **Safe installable PWA:** `manifest.ts` (`standalone`), `public/icon.svg`, `public/sw.js` (strict allowlist caching **only** `/icon.svg` and `/manifest.webmanifest` — never caches API, MCP, HTML, or safety data).
+  - Verified live via `scripts/verify-ui-redesign.ts` (`380×844` full Judge Mode + CartSheet order + `/orders` + `1280×800`, 10 screenshots saved in `docs/screenshots/`, zero h-scroll).
+- **Final Verification (Dec 24 AM):**
+  - `npx vitest run tests/unit`: **79/79 passed** (`11` files); `npx vitest run tests/integration`: **11/11 passed** (`8` files).
+  - Live `test-mcp-e2e.ts`: **passed**; live `test-mcp-15-hidden.ts`: **15/15 passed**.
+  - Lighthouse mobile (`13.9.1`, live `/`): **Perf `91` · A11y `96` · Best Practices `100` · SEO `100`** (`FCP 0.9s`, `LCP 0.9s`, `CLS 0`, `TBT 390ms`).
+  - Full git history secret scan: **`36` commits (`2,630,837` bytes) → `0` secret hits**.
+  - Wrote [`STUDY.md`](./STUDY.md) (plain-English flows + 20 interview Q&As).
+
+## Next (Ready for Manual Submission)
+- Nothing submitted automatically. Review the final report table, manual incognito sanity check, and submit before Sunday 27 December 2026, 11:59 PM IST.
 
 ## Known Bugs / Dataset Quirks to Handle
 - `README.md` says `spice_level` is `1 to 5`, but real data has **0 to 5** (430 dishes at `0`).

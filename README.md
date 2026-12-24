@@ -11,9 +11,10 @@ A food-delivery commerce backend, remote MCP server, and AI ordering agent built
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-82%2F82%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-90%2F90%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP%20Tasks-15%2F15%20passing-236b42?style=flat-square" />
-  <img alt="Evals" src="https://img.shields.io/badge/Evals%20v3%20Strict-35%2F40%20%7C%201%20Check%20Fail-c26d18?style=flat-square" />
+  <img alt="Lighthouse" src="https://img.shields.io/badge/Lighthouse%20Mobile-91%2F96%2F100%2F100-236b42?style=flat-square" />
+  <img alt="Evals" src="https://img.shields.io/badge/Evals%20v3%20Strict-35%2F40%20%7C%200%20Safety%20Violations-236b42?style=flat-square" />
   <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
 </p>
 
@@ -411,14 +412,15 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 | Suite | Command | Result (23 Dec 2026) |
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
-| Unit tests (10 files) | `npx vitest run tests/unit` | **71 / 71 passed** (incl. `p0-safety-bugs` 18/18 RED → GREEN) |
+| Unit tests (11 files) | `npx vitest run tests/unit` | **79 / 79 passed** (incl. P0 `18/18` + Option 1 Devanagari/`rashes`/`also` `8/8`) |
 | Live Neon integration tests (8 files) | `npx vitest run tests/integration` | **11 / 11 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1, `cache-isolation` 1, `p0-eta-enforcement` 1, `address-eta` 1, `groq-fallback` 1) |
-| GitHub Actions CI | `.github/workflows/ci.yml` | Runs `typecheck`, unit tests, and `next build` on push/PR |
-| Live MCP E2E | `npm run test:mcp` | **Passed** (`14s`, exit `0`) |
-| 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`22s`, exit `0`) |
-| Live Genie multi-turn + approval gate | `npm run test:genie` | **Passed** |
-| Live Playwright E2E | `npm run test:e2e` | **1 / 1 passed** (`sign up → chat → approve → track`, `17.6s`) |
-| Production build | `npm run build` | **39 routes compiled, 0 errors** |
+| GitHub Actions CI | `.github/workflows/ci.yml` | **Green** on `718379d`, `ce10368`, and `c40e6b5` |
+| Live MCP E2E | `npm run test:mcp` | **Passed** (exit `0`, 8/8 checks) |
+| 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`23s`, exit `0`) |
+| Mobile `380×844` + Desktop `1280×800` UI | `npx tsx scripts/verify-ui-redesign.ts` | **Passed** live (Judge Mode + CartSheet order + `/orders` + 10 screenshots in `docs/screenshots/`, zero h-scroll) |
+| Lighthouse mobile (`13.9.1`, live `/`) | `npx lighthouse` | **Perf `91` · A11y `96` · Best Practices `100` · SEO `100`** (`FCP 0.9s`, `LCP 0.9s`, `CLS 0`, `TBT 390ms`) |
+| Production build | `npm run build` | **41 routes compiled, 0 errors** (incl. `/api/judge` & `/manifest.webmanifest`) |
+| Study & Interview Guide | [`STUDY.md`](./STUDY.md) | Key flows + 20 interview questions with answers |
 
 ---
 

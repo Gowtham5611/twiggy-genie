@@ -53,6 +53,9 @@ This file records how AI tools were used while building **Twiggy Genie**, honest
   - TDD red→green on `tests/unit/option1-parser-bugs.test.ts` (`8/8` RED → `8/8` GREEN): Devanagari allergens/cues, plural `rashes`, cross-sentence `also` continuation.
   - Added live MCP `view_cart` summary to Genie system prompt, clarified incremental `add_to_cart`, updated `evals/run-evals.ts` DB assertions, added safe `[genie-provider-error]` logging, and raised `PROVIDER_TIMEOUT_MS` `25s → 45s` after confirming post-mutation timeouts on Groq.
   - Audited dataset: Pune has `0` Biryani dishes (Hyderabad `25`, Chennai `25`, Mumbai `18`). Verified incognito Playwright demo login and green GitHub Actions CI. Saved separate `evals/targeted-groq-report.json` (`MT-1` & `5-Hyderabad-Control` PASS, `5-Pune` FAIL, `MT-2` PASS standalone) without modifying `evals/latest-report.json` (`35/40`).
+- **2026-12-24 AM (UI Redesign Branch, Judge Mode, Safe PWA, Final Verification & `STUDY.md`):**
+  - Built Kitchen Pass mobile-first (`380px`) redesign on `ui-redesign` (`BottomTabs`, `CartSheet`, bespoke SVG `DishArt`, CSS 3D `Hero3D`, Judge Mode `/api/judge`, safe allowlist-only PWA `sw.js`), captured & visually checked 10 screenshots (`380×844` + `1280×800`), tightened a mobile pill line-wrap, passed live Playwright order flow, and merged to `main` (`1130d60`).
+  - Ran full final verification suite (`79/79` unit, `11/11` integration, live MCP E2E, `15/15` fresh MCP tasks, Lighthouse mobile `91/96/100/100`, 36-commit history secret scan `0` hits), updated docs, and wrote `STUDY.md` (20 interview Q&As).
 
 ## What I Own & Review
 - Every architectural decision, security rule, and test is reviewed and understood line by line so I can explain it in the walkthrough and interview.
