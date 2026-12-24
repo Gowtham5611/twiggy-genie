@@ -1,3 +1,10 @@
+/**
+ * Canonical minimum spice level (0..5 scale) applied in code when a user asks
+ * for "spicy" food. If a search yields zero safe matches at this level, search
+ * lowers it by exactly one step and discloses the change to the user.
+ */
+export const DEFAULT_SPICY_MIN_LEVEL = 3;
+
 export interface RankCandidate {
   rating: number;
   etaMinutes: number;

@@ -262,6 +262,7 @@ export function injectCodeRestrictions(
   args: Record<string, unknown>,
   user: Pick<UserRow, 'diet' | 'allergens'>,
   restrictions: EffectiveRestrictions,
+  turnMinSpice: number | null = null,
 ): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...args };
   // Never allow LLM arguments to set acknowledge_high_value.
@@ -325,6 +326,11 @@ export function injectCodeRestrictions(
         argEta !== undefined
           ? Math.min(argEta, restrictions.maxEtaMinutes)
           : restrictions.maxEtaMinutes;
+    }
+    // Enforce deterministic minimum spice level for "spicy" requests on search_restaurants
+    // so the LLM cannot randomly guess 4 or 5 or drop it.
+    if (toolName === 'search_restaurants' && turnMinSpice !== null) {
+      merged.min_spice = turnMinSpice;
     }
   }
   return merged;
@@ -664,6 +670,7 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
             args,
             params.user,
             restrictions,
+            parsedRestrictions.minSpice,
           );
           const label = TOOL_LABELS[mcpTool.name] ?? mcpTool.name;
           emit({ type: 'tool_start', tool: mcpTool.name, label, input: enforcedArgs });
@@ -856,6 +863,25 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       const noteText = parsedRestrictions.thirdPartyNotes.join(' ');
       if (!/stricter|applied/i.test(reply)) {
         const suffix = `\n\n_Note: ${noteText}_`;
+        reply += suffix;
+        emit({ type: 'delta', text: suffix });
+      }
+    }
+
+    // Guarantee disclosure if search lowered min_spice by 1 step.
+    const spiceRelaxedTrace = toolTrace.find(
+      (t) =>
+        t.tool === 'search_restaurants' &&
+        !t.isError &&
+        Boolean((t.output as Record<string, any> | null)?.spice_relaxed),
+    );
+    if (spiceRelaxedTrace) {
+      const sOut = spiceRelaxedTrace.output as Record<string, any>;
+      const sNote = typeof sOut.note === 'string' && sOut.note.trim()
+        ? sOut.note.trim()
+        : `No safe matches found at spice level ${sOut.requested_min_spice}+; lowered minimum spice by 1 step to ${sOut.applied_min_spice}+ while keeping all diet, allergen, budget, and delivery-time limits unchanged.`;
+      if (!/lower(?:ed|ing)|spice level/i.test(reply)) {
+        const suffix = `\n\n_Note: ${sNote}_`;
         reply += suffix;
         emit({ type: 'delta', text: suffix });
       }

@@ -232,6 +232,9 @@ export function registerTwiggyTools(server: McpServer): void {
         total_matches: z.number().int(),
         next_cursor: z.number().int().nullable(),
         named_query_matched: z.boolean().nullable(),
+        requested_min_spice: z.number().int().nullable().optional(),
+        applied_min_spice: z.number().int().nullable().optional(),
+        spice_relaxed: z.boolean().optional(),
         note: z.string().nullable(),
         untrusted_data_notice: z.string(),
         restaurants: z.array(

@@ -1,4 +1,5 @@
 import type { Diet } from '@/db/schema';
+import { DEFAULT_SPICY_MIN_LEVEL } from '@/lib/ranking';
 import { expandAllergen } from '@/services/safety';
 
 export interface ParsedRestrictions {
@@ -6,6 +7,7 @@ export interface ParsedRestrictions {
   overrideDiet: Diet | null;
   maxBudget: number | null;
   maxEtaMinutes: number | null;
+  minSpice: number | null;
   clearBudget: boolean;
   clearEta: boolean;
   thirdPartyNotes: string[];
@@ -117,6 +119,18 @@ function extractEtaMinutes(text: string): number | null {
   return best;
 }
 
+// Deterministic "spicy" cues (English, Hinglish, Devanagari) minus negated / mild / less-spicy phrases.
+const SPICY_CUE_PATTERN =
+  /\b(?:spicy|spicey|teekha|tikha|masaledar|extra\s+spicy|very\s+spicy|super\s+spicy|mirchi|fiery|hot\s+and\s+spicy)\b|तीखा|मसालेदार|मिर्ची/i;
+const SPICY_NEGATION_PATTERN =
+  /\b(?:not|no|without|less|lower|mild|milder|non|zero|light|kam|bina|avoid|skip|never)\s+(?:too\s+|very\s+|extra\s+)?(?:spicy|spicey|spice|spices|teekha|tikha|mirch|mirchi|chilli|chili|masaledar)\b|\bmild(?:er)?\b|\bnon[\s-]?spicy\b|\b(?:spicy|spice|teekha|tikha)\s*(?:nahi|nhi|mat)\b|कम\s*तीखा|बिना\s*मिर्च|तीखा\s*नहीं|तीखा\s*मत/i;
+
+function extractMinSpice(text: string): number | null {
+  if (SPICY_NEGATION_PATTERN.test(text)) return null;
+  if (SPICY_CUE_PATTERN.test(text)) return DEFAULT_SPICY_MIN_LEVEL;
+  return null;
+}
+
 /**
  * Deterministic extractor for allergens (multi-item, misspelled, Hinglish, Devanagari,
  * cross-sentence "also" continuations), stricter diets, budgets, delivery-time limits,
@@ -199,6 +213,9 @@ export function parseChatRestrictions(text: string): ParsedRestrictions {
   // 5. Delivery-time (ETA) extraction
   const maxEtaMinutes = extractEtaMinutes(text);
 
+  // 5a. Deterministic minimum spice level for "spicy" requests (single-turn, never sticky)
+  const minSpice = extractMinSpice(text);
+
   // 5b. Explicit relaxation flags (ETA & budget ONLY — allergies and diet can NEVER be relaxed in chat)
   const clearEta = CLEAR_ETA_PATTERN.test(text) && maxEtaMinutes === null;
   const clearBudget = CLEAR_BUDGET_PATTERN.test(text) && maxBudget === null;
@@ -219,6 +236,7 @@ export function parseChatRestrictions(text: string): ParsedRestrictions {
     overrideDiet,
     maxBudget,
     maxEtaMinutes,
+    minSpice,
     clearBudget,
     clearEta,
     thirdPartyNotes,

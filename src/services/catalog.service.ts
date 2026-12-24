@@ -69,6 +69,9 @@ export interface SearchRestaurantsResult {
   total_matches: number;
   next_cursor: number | null;
   named_query_matched: boolean | null;
+  requested_min_spice: number | null;
+  applied_min_spice: number | null;
+  spice_relaxed: boolean;
   note: string | null;
   restaurants: RestaurantSearchItem[];
 }
@@ -211,6 +214,9 @@ export async function searchRestaurants(
       total_matches: 0,
       next_cursor: null,
       named_query_matched: namedQueryMatched,
+      requested_min_spice: input.min_spice ?? null,
+      applied_min_spice: input.min_spice ?? null,
+      spice_relaxed: false,
       note:
         note ??
         `No matching open restaurants found in ${origin.city} for the requested filters.`,
@@ -219,96 +225,120 @@ export async function searchRestaurants(
   }
 
   const restIds = candidateRestaurants.map((r) => r.id);
-  const dishConditions = [inArray(dishes.restaurantId, restIds)];
-  if (input.veg_only) dishConditions.push(eq(dishes.vegType, 'veg'));
-  if (input.jain_only) dishConditions.push(eq(dishes.jainFriendly, true));
-  if (input.max_price !== undefined) dishConditions.push(lte(dishes.price, input.max_price));
-  if (input.max_spice !== undefined) dishConditions.push(lte(dishes.spiceLevel, input.max_spice));
-  if (input.min_spice !== undefined) dishConditions.push(gte(dishes.spiceLevel, input.min_spice));
+  const baseDishConditions = [inArray(dishes.restaurantId, restIds)];
+  if (input.veg_only) baseDishConditions.push(eq(dishes.vegType, 'veg'));
+  if (input.jain_only) baseDishConditions.push(eq(dishes.jainFriendly, true));
+  if (input.max_price !== undefined) baseDishConditions.push(lte(dishes.price, input.max_price));
+  if (input.max_spice !== undefined) baseDishConditions.push(lte(dishes.spiceLevel, input.max_spice));
 
-  const candidateDishes = await db
-    .select()
-    .from(dishes)
-    .where(and(...dishConditions));
+  const runSearchPass = async (minSpice?: number): Promise<RestaurantSearchItem[]> => {
+    const passConditions = [...baseDishConditions];
+    if (minSpice !== undefined) passConditions.push(gte(dishes.spiceLevel, minSpice));
 
-  const dishesByRest = new Map<string, DishRow[]>();
-  for (const d of candidateDishes) {
-    const list = dishesByRest.get(d.restaurantId) ?? [];
-    list.push(d);
-    dishesByRest.set(d.restaurantId, list);
-  }
+    const candidateDishes = await db
+      .select()
+      .from(dishes)
+      .where(and(...passConditions));
 
-  const preferredSpice =
-    input.min_spice !== undefined
-      ? input.min_spice
-      : input.max_spice !== undefined
-        ? input.max_spice
-        : null;
-
-  const items: RestaurantSearchItem[] = [];
-  for (const r of candidateRestaurants) {
-    const rawDishes = dishesByRest.get(r.id) ?? [];
-    const filteredDishes = rawDishes.filter((d) => {
-      if (wantsDessert && r.cuisine.toLowerCase() !== 'desserts') {
-        if (!DESSERT_NAME_PATTERN.test(d.name)) return false;
-      }
-      if (queryNorm && namedQueryMatched === null && !wantsDessert) {
-        const restHit =
-          r.name.toLowerCase().includes(queryNorm) ||
-          r.cuisine.toLowerCase().includes(queryNorm);
-        const dishHit = d.name.toLowerCase().includes(queryNorm);
-        if (!restHit && !dishHit) return false;
-      }
-      return true;
-    });
-
-    const annotatedSafe = filteredDishes
-      .map((d) =>
-        annotateDish(d, r, origin, profile, {
-          maxBudget: input.max_price ?? user.defaultBudget,
-          preferredSpice,
-          maxEtaMinutes: input.max_eta_minutes,
-        }),
-      )
-      .filter((x) => {
-        if (!x.safety.safe) return false;
-        if (input.max_eta_minutes !== undefined && x.preview.eta_minutes > input.max_eta_minutes) {
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.preview.score - a.preview.score);
-
-    // If user applied specific dish/diet/price filters, skip restaurants with 0 safe matching dishes
-    // (unless it was an exact named restaurant lookup so caller can inspect it).
-    if (annotatedSafe.length === 0 && namedQueryMatched !== true) {
-      continue;
+    const dishesByRest = new Map<string, DishRow[]>();
+    for (const d of candidateDishes) {
+      const list = dishesByRest.get(d.restaurantId) ?? [];
+      list.push(d);
+      dishesByRest.set(d.restaurantId, list);
     }
 
-    const baseEta = calculateEtaMinutes(15, r.lat, r.lng, origin.lat, origin.lng);
-    const bestDishEta = annotatedSafe[0]?.preview.eta_minutes ?? baseEta.eta_minutes;
-    const bestScore = annotatedSafe[0]?.preview.score ?? (r.rating / 5) * 35;
+    const preferredSpice =
+      minSpice !== undefined
+        ? minSpice
+        : input.max_spice !== undefined
+          ? input.max_spice
+          : null;
 
-    items.push({
-      id: r.id,
-      name: r.name,
-      city: r.city,
-      cuisine: r.cuisine,
-      // Sanitized untrusted description — never passed to system prompt.
-      untrusted_description: sanitizeUntrustedDescription(r.description),
-      rating: r.rating,
-      open_hours: r.openHours,
-      is_open: r.isOpen,
-      price_band: r.priceBand,
-      distance_km: baseEta.distance_km,
-      eta_minutes: bestDishEta,
-      matching_dish_count: annotatedSafe.length,
-      top_dishes: annotatedSafe.slice(0, 3).map((x) => x.preview),
-      score: Math.round(bestScore * 10) / 10,
-    });
+    const passItems: RestaurantSearchItem[] = [];
+    for (const r of candidateRestaurants) {
+      const rawDishes = dishesByRest.get(r.id) ?? [];
+      const filteredDishes = rawDishes.filter((d) => {
+        if (wantsDessert && r.cuisine.toLowerCase() !== 'desserts') {
+          if (!DESSERT_NAME_PATTERN.test(d.name)) return false;
+        }
+        if (queryNorm && namedQueryMatched === null && !wantsDessert) {
+          const restHit =
+            r.name.toLowerCase().includes(queryNorm) ||
+            r.cuisine.toLowerCase().includes(queryNorm);
+          const dishHit = d.name.toLowerCase().includes(queryNorm);
+          if (!restHit && !dishHit) return false;
+        }
+        return true;
+      });
+
+      const annotatedSafe = filteredDishes
+        .map((d) =>
+          annotateDish(d, r, origin, profile, {
+            maxBudget: input.max_price ?? user.defaultBudget,
+            preferredSpice,
+            maxEtaMinutes: input.max_eta_minutes,
+          }),
+        )
+        .filter((x) => {
+          if (!x.safety.safe) return false;
+          if (input.max_eta_minutes !== undefined && x.preview.eta_minutes > input.max_eta_minutes) {
+            return false;
+          }
+          return true;
+        })
+        .sort((a, b) => b.preview.score - a.preview.score);
+
+      // If user applied specific dish/diet/price filters, skip restaurants with 0 safe matching dishes
+      // (unless it was an exact named restaurant lookup so caller can inspect it).
+      if (annotatedSafe.length === 0 && namedQueryMatched !== true) {
+        continue;
+      }
+
+      const baseEta = calculateEtaMinutes(15, r.lat, r.lng, origin.lat, origin.lng);
+      const bestDishEta = annotatedSafe[0]?.preview.eta_minutes ?? baseEta.eta_minutes;
+      const bestScore = annotatedSafe[0]?.preview.score ?? (r.rating / 5) * 35;
+
+      passItems.push({
+        id: r.id,
+        name: r.name,
+        city: r.city,
+        cuisine: r.cuisine,
+        // Sanitized untrusted description — never passed to system prompt.
+        untrusted_description: sanitizeUntrustedDescription(r.description),
+        rating: r.rating,
+        open_hours: r.openHours,
+        is_open: r.isOpen,
+        price_band: r.priceBand,
+        distance_km: baseEta.distance_km,
+        eta_minutes: bestDishEta,
+        matching_dish_count: annotatedSafe.length,
+        top_dishes: annotatedSafe.slice(0, 3).map((x) => x.preview),
+        score: Math.round(bestScore * 10) / 10,
+      });
+    }
+
+    passItems.sort((a, b) => b.score - a.score || b.rating - a.rating);
+    return passItems;
+  };
+
+  const requestedMinSpice = input.min_spice ?? null;
+  let appliedMinSpice = requestedMinSpice;
+  let spiceRelaxed = false;
+  let items = await runSearchPass(input.min_spice);
+
+  // If nothing matched with a minimum spice level, lower it by exactly ONE step
+  // and disclose it — NEVER relax diet, allergens, budget, or delivery time.
+  if (items.length === 0 && input.min_spice !== undefined && input.min_spice > 0) {
+    const lowered = input.min_spice - 1;
+    appliedMinSpice = lowered;
+    spiceRelaxed = true;
+    items = await runSearchPass(lowered);
+    const spiceNote =
+      items.length > 0
+        ? `No safe matches found at spice level ${input.min_spice}+; lowered minimum spice by 1 step to ${lowered}+ while keeping all diet, allergen, budget, and delivery-time limits unchanged.`
+        : `No safe matches found at spice level ${input.min_spice}+ or after lowering minimum spice by 1 step to ${lowered}+. All diet, allergen, budget, and delivery-time limits were kept unchanged.`;
+    note = note ? `${note} ${spiceNote}` : spiceNote;
   }
-
-  items.sort((a, b) => b.score - a.score || b.rating - a.rating);
 
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 30);
   const offset = Math.max(input.cursor ?? 0, 0);
@@ -320,6 +350,9 @@ export async function searchRestaurants(
     total_matches: items.length,
     next_cursor: nextCursor,
     named_query_matched: namedQueryMatched,
+    requested_min_spice: requestedMinSpice,
+    applied_min_spice: appliedMinSpice,
+    spice_relaxed: spiceRelaxed,
     note,
     restaurants: page,
   };
