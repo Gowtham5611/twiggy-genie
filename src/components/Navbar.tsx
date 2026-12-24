@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -15,16 +15,65 @@ const NAV_LINKS = [
   { href: '/profile', label: 'Profile' },
 ];
 
+interface HeaderUser {
+  name: string;
+  email: string;
+  city: string;
+  diet: string;
+  allergens: string[];
+}
+
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [user, setUser] = useState<HeaderUser | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setUser(null);
+          return;
+        }
+        const json = await res.json();
+        setUser(json.user ?? null);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      setUser(null);
+      setOpen(false);
+      router.push('/');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  const isJudge = user?.email?.endsWith('@judge.twiggy.local');
+  const shortBadge = isJudge
+    ? 'Judge Demo'
+    : (user?.name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'Signed in');
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--paper)]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2 font-display text-lg font-bold tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chilli)]"
+          className="flex shrink-0 items-center gap-2 font-display text-lg font-bold tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chilli)]"
         >
           <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[var(--chilli)] text-xs font-bold text-white">
             T
@@ -40,7 +89,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chilli)] ${
+                className={`rounded-md px-2 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chilli)] ${
                   active
                     ? 'bg-[var(--ink)] text-[var(--paper)]'
                     : 'text-[var(--ink-muted)] hover:bg-[var(--paper-elevated)] hover:text-[var(--ink)]'
@@ -50,24 +99,61 @@ export function Navbar() {
               </Link>
             );
           })}
-          <Link
-            href="/login"
-            className="ml-2 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--ink)]"
-          >
-            Log in
-          </Link>
+
+          {user ? (
+            <div className="ml-2 flex items-center gap-1.5">
+              <Link
+                href="/profile"
+                data-testid="header-user-badge"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 px-2.5 py-1 font-ticket text-[11px] font-semibold text-[var(--leaf)]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--leaf)]" />
+                <span>{shortBadge}</span>
+                <span className="hidden text-[10px] opacity-80 lg:inline">
+                  · {user.diet}
+                </span>
+              </Link>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+                className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-muted)] hover:border-[var(--chilli)] hover:text-[var(--chilli)] disabled:opacity-50"
+              >
+                Log out
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="ml-2 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--ink)]"
+            >
+              Log in
+            </Link>
+          )}
         </nav>
 
-        {/* Mobile toggle */}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label="Toggle navigation menu"
-          onClick={() => setOpen((v) => !v)}
-          className="rounded-md border border-[var(--border)] px-2.5 py-1.5 font-ticket text-xs md:hidden"
-        >
-          {open ? 'CLOSE' : 'MENU'}
-        </button>
+        {/* Mobile auth badge + toggle */}
+        <div className="flex items-center gap-1.5 md:hidden">
+          {user && (
+            <Link
+              href="/profile"
+              data-testid="header-user-badge-mobile"
+              className="flex items-center gap-1 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 px-2 py-1 font-ticket text-[10px] font-bold text-[var(--leaf)]"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--leaf)]" />
+              {shortBadge}
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label="Toggle navigation menu"
+            onClick={() => setOpen((v) => !v)}
+            className="rounded-md border border-[var(--border)] px-2.5 py-1.5 font-ticket text-xs"
+          >
+            {open ? 'CLOSE' : 'MENU'}
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -92,20 +178,33 @@ export function Navbar() {
               </Link>
             );
           })}
-          <Link
-            href="/login"
-            onClick={() => setOpen(false)}
-            className="rounded-md border border-[var(--border)] px-3 py-1.5 text-sm font-semibold text-[var(--chilli)]"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            onClick={() => setOpen(false)}
-            className="rounded-md bg-[var(--ink)] px-3 py-1.5 text-sm font-semibold text-[var(--paper)]"
-          >
-            Sign up
-          </Link>
+          {user ? (
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+              className="rounded-md border border-[var(--chilli)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--chilli)]"
+            >
+              Log out ({shortBadge})
+            </button>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="rounded-md border border-[var(--border)] px-3 py-1.5 text-sm font-semibold text-[var(--chilli)]"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                onClick={() => setOpen(false)}
+                className="rounded-md bg-[var(--ink)] px-3 py-1.5 text-sm font-semibold text-[var(--paper)]"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
         </nav>
       )}
     </header>

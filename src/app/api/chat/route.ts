@@ -20,7 +20,28 @@ const chatBodySchema = z.object({
   message: z.string().trim().min(1).max(2000),
   conversation_id: z.string().uuid().nullable().optional(),
   source: z.enum(['text', 'voice']).optional(),
+  client_request_id: z.string().trim().min(6).max(80).optional(),
 });
+
+// Lightweight per-instance idempotency map so double-clicks or retries cannot
+// duplicate cart mutations or orders inside the same warm serverless instance.
+const seenRequestIds = new Map<string, number>();
+const REQUEST_DEDUP_TTL_MS = 2 * 60 * 1000;
+
+function registerClientRequestId(userId: string, reqId?: string): boolean {
+  if (!reqId) return true;
+  const now = Date.now();
+  if (seenRequestIds.size > 5000) {
+    for (const [k, exp] of seenRequestIds) {
+      if (exp <= now) seenRequestIds.delete(k);
+    }
+  }
+  const key = `${userId}:${reqId}`;
+  const exp = seenRequestIds.get(key);
+  if (exp && exp > now) return false;
+  seenRequestIds.set(key, now + REQUEST_DEDUP_TTL_MS);
+  return true;
+}
 
 async function getRawRequestToken(request: Request): Promise<string | null> {
   const bearer = extractBearerToken(request.headers.get('authorization'));
@@ -31,7 +52,11 @@ async function getRawRequestToken(request: Request): Promise<string | null> {
 
 function getMcpEndpointUrl(request: Request): string {
   const reqOrigin = new URL(request.url).origin;
-  // In local dev use the incoming request origin; in production prefer NEXT_PUBLIC_APP_URL if valid.
+  const hostname = new URL(request.url).hostname;
+  // Always call the same origin on localhost/preview deploys so self-calls never stall across hosts.
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.vercel.app')) {
+    return `${reqOrigin}/mcp`;
+  }
   if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_APP_URL) {
     return `${process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/mcp`;
   }
@@ -111,14 +136,28 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!registerClientRequestId(user.id, parsed.data.client_request_id)) {
+      throw new AppError(
+        'DUPLICATE_REQUEST',
+        'That message is already being processed. Check your ticket before retrying.',
+        409,
+      );
+    }
+
     const mcpUrl = getMcpEndpointUrl(request);
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream({
       async start(controller) {
+        let errorEmitted = false;
         const send = (obj: unknown) => {
+          if (obj && typeof obj === 'object' && (obj as { type?: string }).type === 'error') {
+            errorEmitted = true;
+          }
           controller.enqueue(encoder.encode(`${JSON.stringify(obj)}\n`));
         };
+        // Immediately flush a live status chunk so the UI never hangs blind.
+        send({ type: 'status', label: 'Connecting to MCP…' });
         try {
           await runGenieTurn({
             user,
@@ -130,12 +169,14 @@ export async function POST(request: Request) {
             onEvent: send,
           });
         } catch (err) {
-          const code = err instanceof AppError ? err.code : 'AGENT_ERROR';
-          const message =
-            err instanceof AppError
-              ? err.message
-              : 'Genie encountered an error. Please try again.';
-          send({ type: 'error', code, message });
+          if (!errorEmitted) {
+            const code = err instanceof AppError ? err.code : 'AGENT_ERROR';
+            const message =
+              err instanceof AppError
+                ? err.message
+                : 'Genie encountered an error. Please try again.';
+            send({ type: 'error', code, message, cart_mutated: false });
+          }
         } finally {
           controller.close();
         }

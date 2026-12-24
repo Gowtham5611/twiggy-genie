@@ -71,9 +71,12 @@ export async function mergeStickyRestrictions(
     overrideDiet?: Diet | null;
     maxBudget?: number | null;
     maxEtaMinutes?: number | null;
+    clearBudget?: boolean;
+    clearEta?: boolean;
   },
 ): Promise<EffectiveRestrictions> {
   const current = await getConversationRestrictions(conversationId);
+  // Allergies are strictly union-only; NEVER cleared from chat.
   const allergenSet = new Set<string>();
   for (const raw of [...current.extraAllergens, ...(incoming.extraAllergens ?? [])]) {
     for (const expanded of expandAllergen(raw)) {
@@ -81,19 +84,23 @@ export async function mergeStickyRestrictions(
     }
   }
 
+  // Diet is strictly tighten-only; NEVER loosened from chat.
   const nextDiet = incoming.overrideDiet
     ? tightenDiet(current.overrideDiet ?? userDiet, incoming.overrideDiet)
     : current.overrideDiet;
 
-  const nextBudget =
-    incoming.maxBudget !== null && incoming.maxBudget !== undefined
+  // Budget & ETA can be explicitly relaxed ONLY when the user's own message says so.
+  const nextBudget = incoming.clearBudget
+    ? incoming.maxBudget ?? null
+    : incoming.maxBudget !== null && incoming.maxBudget !== undefined
       ? current.maxBudget === null
         ? incoming.maxBudget
         : Math.min(current.maxBudget, incoming.maxBudget)
       : current.maxBudget;
 
-  const nextEta =
-    incoming.maxEtaMinutes !== null && incoming.maxEtaMinutes !== undefined
+  const nextEta = incoming.clearEta
+    ? incoming.maxEtaMinutes ?? null
+    : incoming.maxEtaMinutes !== null && incoming.maxEtaMinutes !== undefined
       ? current.maxEtaMinutes === null
         ? incoming.maxEtaMinutes
         : Math.min(current.maxEtaMinutes, incoming.maxEtaMinutes)

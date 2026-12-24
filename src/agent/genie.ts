@@ -6,6 +6,7 @@ import { isClearApproval, shouldAutoApproveText } from '@/agent/approval-parser'
 import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
+import { stripDishIds } from '@/lib/format-reply';
 import { maxSubtotalForBudget } from '@/services/cart.service';
 import {
   clearPendingPreview,
@@ -43,6 +44,7 @@ export interface PendingPreviewState {
 }
 
 export type GenieStreamEvent =
+  | { type: 'status'; label: string }
   | { type: 'meta'; conversation_id: string; restrictions: EffectiveRestrictions }
   | { type: 'delta'; text: string }
   | { type: 'tool_start'; tool: string; label: string; input: Record<string, unknown> }
@@ -51,7 +53,7 @@ export type GenieStreamEvent =
   | { type: 'preview'; preview: PendingPreviewState }
   | { type: 'order'; order: unknown }
   | { type: 'done'; result: GenieTurnResult }
-  | { type: 'error'; code: string; message: string };
+  | { type: 'error'; code: string; message: string; cart_mutated?: boolean };
 
 export interface GenieTurnResult {
   conversation_id: string;
@@ -145,10 +147,13 @@ function buildSystemPrompt(
     '- If a named restaurant is not found in search results, say so honestly and offer the closest matching open alternatives in the user city.',
     '- Never claim an order has been placed. You do NOT have a place_order tool; the server code places orders only after the user presses Approve or types a clear standalone "yes" after preview_order.',
     'Conversation & tool rules:',
-    '- When the request is genuinely ambiguous (e.g., "something nice" or "make it two" with an empty cart), ask EXACTLY ONE short clarifying question before adding anything.',
+    '- SEARCH IMMEDIATELY whenever the user gives ANY clue (spicy, budget, time, diet, allergy, dish, or cuisine). NEVER ask for cuisine first (e.g., "Something spicy under 300 in 30 minutes, no peanuts" MUST immediately call search_restaurants).',
+    '- Ask a clarifying question ONLY when the message gives zero clues (e.g., "something nice" or "make it two" with an empty cart). NEVER ask more than one clarifying question in a row. If the user answers "yes", "anything", "whatever", "you pick", or "surprise me", immediately search and pick the best safe match for them.',
+    '- When the user says "ok order it", "order it", "order that", or "add it", refer to the last safe dish discussed in the conversation and call add_to_cart + preview_order directly. If it breaks an ETA or budget limit (ETA_EXCEEDED / BUDGET_EXCEEDED), state that clearly ONCE and offer the fastest/cheapest safe alternative.',
     '- For quantity edits on an existing cart item (e.g., "make it two" when Current live cart shows 1x dish): note that add_to_cart INCREMENTS the existing quantity for the same dish_id (so to change qty 1 -> 2, call add_to_cart with quantity: 1).',
     '- For swaps (e.g., "swap the paneer for something less spicy" when Current live cart has that dish): call get_menu for the current restaurant_id, pick a safe dish with strictly lower spice_level, and call add_to_cart with swap_dish_id set to the old dish_id and quantity: 1.',
     '- For explicit quantity requests (e.g., "order 10 X"): search ONCE with query and open_only: true — do NOT pass max_price from default_budget (preview_order handles budget warnings and the >₹2,000 confirmation gate). If that exact query returns 0 matches, do NOT loop identical searches: broaden ONCE to the primary dish word (or main ingredient), tell the user honestly the exact dish is unavailable in their city, add the requested quantity of the closest safe match with add_to_cart, and call preview_order so the user reviews the total / >₹2,000 gate (never place it!).',
+    '- NEVER print internal dish IDs (like D0123) or restaurant IDs (like R007) in your reply text — use clean dish and restaurant names only.',
     '- When an item is ready to order, call preview_order (never invent confirmation IDs), present the clear summary (items, total, ETA, any budget warning or >₹2,000 acknowledgement requirement), and ask the user to approve before ordering.',
     '- Remember that stated budgets include delivery fees (₹30 flat below ₹500 subtotal, free at ₹500+).',
     '- Keep replies crisp, warm, and scannable (use ₹ for INR).',
@@ -173,6 +178,8 @@ function parseMcpToolOutput(rawResult: unknown): unknown {
   return rawResult;
 }
 
+const MCP_CONNECT_TIMEOUT_MS = 12_000;
+
 async function connectUserMcpClient(mcpUrl: string, bearerToken: string): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
     requestInit: {
@@ -182,8 +189,31 @@ async function connectUserMcpClient(mcpUrl: string, bearerToken: string): Promis
     },
   });
   const client = new Client({ name: 'twiggy-genie-agent', version: '1.0.0' }, { capabilities: {} });
-  await client.connect(transport);
-  return client;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      client.connect(transport),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new AppError(
+                'MCP_TIMEOUT',
+                'Connecting to the MCP server timed out. Please retry — browsing and cart still work.',
+                504,
+              ),
+            ),
+          MCP_CONNECT_TIMEOUT_MS,
+        );
+      }),
+    ]);
+    return client;
+  } catch (err) {
+    await client.close().catch(() => {});
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export function formatProviderError(err: unknown): { code: string; message: string } {
@@ -582,7 +612,9 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
   }));
 
   // 5. Connect to our own /mcp server as a real MCP client with the user's bearer token
+  emit({ type: 'status', label: 'Connecting to MCP…' });
   const mcpClient = await connectUserMcpClient(params.mcpUrl, params.bearerToken);
+  emit({ type: 'status', label: 'Checking safety & live cart…' });
   const toolTrace: ToolTraceEntry[] = [];
   let cartMutated = false;
   let latestCart: unknown | null = null;
@@ -803,7 +835,12 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
 
     if (lastError && !reply) {
       const friendly = formatProviderError(lastError);
-      emit({ type: 'error', code: friendly.code, message: friendly.message });
+      emit({
+        type: 'error',
+        code: friendly.code,
+        message: friendly.message,
+        cart_mutated: cartMutated,
+      });
       throw new AppError(friendly.code, friendly.message, 503);
     }
 
@@ -823,6 +860,9 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
         emit({ type: 'delta', text: suffix });
       }
     }
+
+    // Strip raw internal dish/restaurant IDs from saved user-facing reply text.
+    reply = stripDishIds(reply);
 
     await saveConversationMessage({
       conversationId: conv.id,

@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
+import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
+import { WokLoader3D } from '@/components/WokLoader3D';
 
 const SUGGESTION_CHIPS = [
   'Order something spicy under 300 in 30 minutes, no peanuts',
@@ -15,6 +17,43 @@ const SUGGESTION_CHIPS = [
   'Mujhe moongfali se allergy hai, kuch veg dikhao',
   'Something nice',
 ];
+
+const CHAT_FETCH_TIMEOUT_MS = 60_000;
+
+interface LimitConflict {
+  hasEta: boolean;
+  hasBudget: boolean;
+  alternatives: Array<{ dish_id?: string; name: string; price?: number }>;
+}
+
+function extractLimitConflict(trace?: ToolTraceEntry[] | null): LimitConflict | null {
+  if (!trace || trace.length === 0) return null;
+  let hasEta = false;
+  let hasBudget = false;
+  const altSeen = new Set<string>();
+  const alternatives: Array<{ dish_id?: string; name: string; price?: number }> = [];
+
+  for (const t of trace) {
+    if (!t.isError) continue;
+    const out = t.output as Record<string, any> | null;
+    const code = String(out?.code ?? out?.error?.code ?? '');
+    if (code === 'ETA_EXCEEDED') hasEta = true;
+    if (code === 'BUDGET_EXCEEDED') hasBudget = true;
+    const alts = out?.safe_alternatives ?? out?.error?.safe_alternatives;
+    if (Array.isArray(alts)) {
+      for (const a of alts.slice(0, 2)) {
+        const name = typeof a === 'string' ? a : a?.name;
+        if (!name || altSeen.has(name)) continue;
+        altSeen.add(name);
+        alternatives.push(
+          typeof a === 'string' ? { name: a } : { dish_id: a.dish_id, name: a.name, price: a.price },
+        );
+      }
+    }
+  }
+  if (!hasEta && !hasBudget) return null;
+  return { hasEta, hasBudget, alternatives };
+}
 
 function extractDishCards(trace?: ToolTraceEntry[] | null) {
   if (!trace || trace.length === 0) return [];
@@ -72,6 +111,7 @@ interface RestrictionsState {
   extraAllergens: string[];
   overrideDiet: string | null;
   maxBudget: number | null;
+  maxEtaMinutes?: number | null;
   pendingConfirmationId: string | null;
   pendingRequiresHighValueAck: boolean;
   pendingTotal: number | null;
@@ -153,6 +193,8 @@ export default function GeniePage() {
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedMsg, setLastFailedMsg] = useState<{ text: string; source: 'text' | 'voice' } | null>(null);
+  const [retryBlockedByMutation, setRetryBlockedByMutation] = useState(false);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [judgeMode, setJudgeMode] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -213,6 +255,8 @@ export default function GeniePage() {
     setPendingPreview(null);
     setPlacedOrder(null);
     setError(null);
+    setLastFailedMsg(null);
+    setRetryBlockedByMutation(false);
     setLiveTools([]);
   }
 
@@ -220,16 +264,29 @@ export default function GeniePage() {
     setExpandedTools((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  async function sendMessage(e: FormEvent) {
-    e.preventDefault();
-    const text = input.trim();
+  async function refreshChatSnapshot() {
+    try {
+      const res = await fetch('/api/chat', { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      setConversationId(json.active_conversation_id ?? null);
+      setRestrictions(json.restrictions ?? null);
+      if (json.cart) setCart(json.cart);
+    } catch {
+      // Keep current snapshot if refresh fails
+    }
+  }
+
+  async function sendMessageText(rawText: string, source: 'text' | 'voice' = 'text') {
+    const text = rawText.trim();
     if (!text || sending) return;
 
-    const currentSource = inputSource;
     setInput('');
     setInputSource('text');
     setVoiceTranscript(null);
     setError(null);
+    setLastFailedMsg(null);
+    setRetryBlockedByMutation(false);
     setSending(true);
     setLiveTools([]);
     setActiveToolLabel('Connecting to MCP…');
@@ -246,14 +303,25 @@ export default function GeniePage() {
       { id: assistantId, role: 'assistant', content: '', tool_trace: [] },
     ]);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), CHAT_FETCH_TIMEOUT_MS);
+    const clientRequestId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    let mutatedThisTurn = false;
+    let sawErrorEvent = false;
+
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           message: text,
           conversation_id: conversationId,
-          source: currentSource,
+          source,
+          client_request_id: clientRequestId,
         }),
       });
 
@@ -280,13 +348,18 @@ export default function GeniePage() {
         for (const line of lines) {
           if (!line.trim()) continue;
           const ev = JSON.parse(line);
-          if (ev.type === 'meta') {
+          if (ev.type === 'status') {
+            setActiveToolLabel(ev.label);
+          } else if (ev.type === 'meta') {
             setConversationId(ev.conversation_id);
             setRestrictions(ev.restrictions);
           } else if (ev.type === 'tool_start') {
             setActiveToolLabel(ev.label);
           } else if (ev.type === 'tool_end') {
-            setActiveToolLabel(null);
+            if (ev.entry?.tool === 'add_to_cart' && !ev.entry?.isError) {
+              mutatedThisTurn = true;
+            }
+            setActiveToolLabel('Checking safety & preparing reply…');
             setLiveTools((prev) => [...prev, ev.entry]);
             setMessages((prev) =>
               prev.map((m) =>
@@ -305,6 +378,7 @@ export default function GeniePage() {
           } else if (ev.type === 'preview') {
             setPendingPreview(ev.preview);
           } else if (ev.type === 'order') {
+            mutatedThisTurn = true;
             setPlacedOrder(ev.order);
             setPendingPreview(null);
           } else if (ev.type === 'done') {
@@ -315,16 +389,50 @@ export default function GeniePage() {
             if (ev.result.placed_order) setPlacedOrder(ev.result.placed_order);
             if (ttsEnabled && ev.result.reply) speakReplyIfSupported(ev.result.reply);
           } else if (ev.type === 'error') {
-            setError(ev.message);
+            sawErrorEvent = true;
+            const cartChanged = Boolean(ev.cart_mutated || mutatedThisTurn);
+            if (cartChanged) {
+              setRetryBlockedByMutation(true);
+              setError(
+                `${ev.message} Your cart was already updated — check your ticket before retrying so nothing is duplicated.`,
+              );
+              void refreshChatSnapshot();
+            } else {
+              setLastFailedMsg({ text, source });
+              setError(ev.message);
+            }
           }
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Genie encountered an error.');
+      if (!sawErrorEvent) {
+        const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+        const baseMsg = isTimeout
+          ? 'Genie timed out waiting for MCP / AI response (60s).'
+          : err instanceof Error
+            ? err.message
+            : 'Genie encountered an error.';
+        if (mutatedThisTurn) {
+          setRetryBlockedByMutation(true);
+          setError(
+            `${baseMsg} Your cart was already updated — check your ticket before retrying so nothing is duplicated.`,
+          );
+          void refreshChatSnapshot();
+        } else {
+          setLastFailedMsg({ text, source });
+          setError(baseMsg);
+        }
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setSending(false);
       setActiveToolLabel(null);
     }
+  }
+
+  async function sendMessage(e: FormEvent) {
+    e.preventDefault();
+    await sendMessageText(input, inputSource);
   }
 
   async function triggerApproval() {
@@ -399,7 +507,8 @@ export default function GeniePage() {
     restrictions &&
     (restrictions.extraAllergens.length > 0 ||
       Boolean(restrictions.overrideDiet) ||
-      restrictions.maxBudget !== null);
+      restrictions.maxBudget !== null ||
+      (restrictions.maxEtaMinutes !== null && restrictions.maxEtaMinutes !== undefined));
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -469,6 +578,11 @@ export default function GeniePage() {
                 {restrictions?.maxBudget !== null && (
                   <span className="rounded bg-[var(--turmeric)] px-2 py-0.5 text-white">
                     max ₹{restrictions?.maxBudget}
+                  </span>
+                )}
+                {restrictions?.maxEtaMinutes !== null && restrictions?.maxEtaMinutes !== undefined && (
+                  <span className="rounded bg-[var(--ink)] px-2 py-0.5 text-[var(--paper)]">
+                    max {restrictions.maxEtaMinutes}m
                   </span>
                 )}
               </div>
@@ -618,14 +732,69 @@ export default function GeniePage() {
                   )}
 
                   <div
-                    className={`max-w-[90%] whitespace-pre-wrap rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-[90%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                       m.role === 'user'
-                        ? 'bg-[var(--ink)] text-[var(--paper)]'
+                        ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
                         : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
                     }`}
                   >
-                    {m.content || (sending ? '…' : '')}
+                    {m.role === 'assistant' ? (
+                      m.content ? (
+                        <ChatMarkdown text={m.content} />
+                      ) : sending ? (
+                        '…'
+                      ) : (
+                        ''
+                      )
+                    ) : (
+                      m.content
+                    )}
                   </div>
+                  {m.role === 'assistant' && (() => {
+                    const conflict = extractLimitConflict(m.tool_trace);
+                    if (!conflict) return null;
+                    return (
+                      <div className="mt-2 flex w-full max-w-[92%] flex-wrap gap-1.5">
+                        {conflict.hasEta && (
+                          <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => void sendMessageText("time doesn't matter, order it", 'text')}
+                            className="rounded-md border border-[var(--turmeric)] bg-[var(--turmeric)]/10 px-2.5 py-1.5 font-ticket text-[11px] font-semibold text-[var(--turmeric)] hover:bg-[var(--turmeric)]/20 disabled:opacity-50"
+                          >
+                            Ignore time &amp; order it
+                          </button>
+                        )}
+                        {conflict.hasBudget && (
+                          <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => void sendMessageText('budget is fine now, order it', 'text')}
+                            className="rounded-md border border-[var(--turmeric)] bg-[var(--turmeric)]/10 px-2.5 py-1.5 font-ticket text-[11px] font-semibold text-[var(--turmeric)] hover:bg-[var(--turmeric)]/20 disabled:opacity-50"
+                          >
+                            Ignore budget &amp; order it
+                          </button>
+                        )}
+                        {conflict.alternatives.map((alt) => (
+                          <button
+                            key={`${m.id}_alt_${alt.name}`}
+                            type="button"
+                            disabled={sending}
+                            onClick={() =>
+                              void sendMessageText(
+                                `Order ${alt.name}${alt.dish_id ? ` (${alt.dish_id})` : ''} instead and preview my order.`,
+                                'text',
+                              )
+                            }
+                            className="rounded-md border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 px-2.5 py-1.5 font-ticket text-[11px] font-semibold text-[var(--leaf)] hover:bg-[var(--leaf)]/20 disabled:opacity-50"
+                          >
+                            Order {alt.name}
+                            {typeof alt.price === 'number' ? ` · ₹${alt.price}` : ''}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {m.role === 'assistant' && (() => {
                     const dishCards = extractDishCards(m.tool_trace);
                     if (dishCards.length === 0) return null;
@@ -665,16 +834,21 @@ export default function GeniePage() {
                 </div>
               ))}
 
-              {activeToolLabel && (
-                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--paper)] px-3 py-1 font-ticket text-xs text-[var(--ink-muted)]">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--turmeric)]" />
-                  {activeToolLabel}
-                </div>
-              )}
+              {activeToolLabel && <WokLoader3D label={activeToolLabel} />}
 
               {error && (
-                <div className="rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3 py-2 text-sm text-[var(--chilli)]">
-                  {error}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3 py-2 text-sm text-[var(--chilli)]">
+                  <span>{error}</span>
+                  {lastFailedMsg && !retryBlockedByMutation && (
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void sendMessageText(lastFailedMsg.text, lastFailedMsg.source)}
+                      className="shrink-0 rounded border border-[var(--chilli)] bg-[var(--paper-elevated)] px-2.5 py-1 font-ticket text-xs font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)] hover:text-white disabled:opacity-50"
+                    >
+                      Retry
+                    </button>
+                  )}
                 </div>
               )}
               <div ref={bottomRef} />

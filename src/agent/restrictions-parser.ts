@@ -6,6 +6,8 @@ export interface ParsedRestrictions {
   overrideDiet: Diet | null;
   maxBudget: number | null;
   maxEtaMinutes: number | null;
+  clearBudget: boolean;
+  clearEta: boolean;
   thirdPartyNotes: string[];
 }
 
@@ -70,6 +72,13 @@ const STANDALONE_FREE_PATTERN =
 // Mention of another person whose diet or allergy should tighten the order safely.
 const THIRD_PARTY_PATTERN =
   /\b(my\s+(?:friend|wife|husband|partner|sister|brother|mom|mother|dad|father|colleague|coworker|roommate|kid|child|son|daughter|guest|cousin|gf|bf|girlfriend|boyfriend)|our\s+(?:friend|guest|team)|for\s+(?:my\s+)?(?:friend|her|him|them)|mera\s+dost|meri\s+dost|mere\s+dost|dost\s+ko|dost\s+ke|ghar\s+wale|they\s+are|she\s+is|he\s+is|someone\s+(?:else|with\s+us))\b|मेरे\s+दोस्त|मेरी\s+दोस्त|मेरा\s+दोस्त|दोस्त\s+को|घर\s+वाले/i;
+
+// Explicit relaxation cues strictly for ETA and budget (NEVER for allergies or diet).
+const CLEAR_ETA_PATTERN =
+  /\b(?:forget|ignore|drop|remove|skip|no|don'?t\s+worry\s+about|never\s*mind|no\s+limit\s+on)\b[^.?!\n]{0,24}\b(?:time|eta|minutes?|mins?|delivery\s+time)\b|\b(?:time|eta|delivery\s+time)\b[^.?!\n]{0,20}\b(?:doesn'?t\s+matter|does\s+not\s+matter|is\s+fine|is\s+ok(?:ay)?|no\s+limit|not\s+an\s+issue|any\s*time|whatever)\b|\b(?:take\s+(?:your|its)\s+time|any\s+delivery\s+time)\b/i;
+
+const CLEAR_BUDGET_PATTERN =
+  /\b(?:forget|ignore|drop|remove|skip|no|don'?t\s+worry\s+about|never\s*mind|no\s+limit\s+on)\b[^.?!\n]{0,24}\b(?:budget|price|cost|money|spending\s+limit)\b|\b(?:budget|price|cost|money)\b[^.?!\n]{0,20}\b(?:doesn'?t\s+matter|does\s+not\s+matter|is\s+fine|is\s+ok(?:ay)?|no\s+limit|not\s+an\s+issue|whatever|no\s+issue)\b|\b(?:money\s+is\s+no\s+issue|price\s+no\s+bar)\b/i;
 
 // Budget patterns exclude numbers followed by time, distance, weight, or headcount units.
 const UNIT_LOOKAHEAD =
@@ -190,6 +199,10 @@ export function parseChatRestrictions(text: string): ParsedRestrictions {
   // 5. Delivery-time (ETA) extraction
   const maxEtaMinutes = extractEtaMinutes(text);
 
+  // 5b. Explicit relaxation flags (ETA & budget ONLY — allergies and diet can NEVER be relaxed in chat)
+  const clearEta = CLEAR_ETA_PATTERN.test(text) && maxEtaMinutes === null;
+  const clearBudget = CLEAR_BUDGET_PATTERN.test(text) && maxBudget === null;
+
   // 6. Third-party statements: keep stricter rule AND surface a clear notice.
   const thirdPartyNotes: string[] = [];
   if (THIRD_PARTY_PATTERN.test(text) && (overrideDiet !== null || foundAllergens.size > 0)) {
@@ -206,6 +219,8 @@ export function parseChatRestrictions(text: string): ParsedRestrictions {
     overrideDiet,
     maxBudget,
     maxEtaMinutes,
+    clearBudget,
+    clearEta,
     thirdPartyNotes,
   };
 }
