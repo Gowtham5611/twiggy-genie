@@ -195,29 +195,46 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  {/* 5-station pass rail */}
+                  {/* Large 5-station Kitchen Pass timeline */}
                   {order.status !== 'CANCELLED' && (
-                    <div
+                    <ol
                       aria-label={`Order status progress: ${order.status}`}
-                      className="mt-4 grid grid-cols-5 gap-1.5"
+                      className="mt-5 grid gap-2 sm:grid-cols-5"
                     >
-                      {PASS_STATES.map((st, idx) => (
-                        <div key={st} className="text-center">
-                          <div
-                            className={`h-2 rounded-full transition-colors ${
-                              idx <= stageIdx ? 'bg-[var(--leaf)]' : 'bg-[var(--border)]'
-                            }`}
-                          />
-                          <p
-                            className={`mt-1 text-[9px] font-semibold sm:text-[10px] ${
-                              idx <= stageIdx ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)]'
+                      {PASS_STATES.map((st, idx) => {
+                        const done = idx <= stageIdx;
+                        const current = idx === stageIdx;
+                        return (
+                          <li
+                            key={st}
+                            className={`flex items-center gap-2.5 rounded-lg border p-2.5 sm:flex-col sm:items-center sm:gap-1.5 sm:text-center ${
+                              current
+                                ? 'border-[var(--leaf)] bg-[var(--leaf)]/12'
+                                : done
+                                  ? 'border-[var(--leaf)]/40 bg-[var(--paper)]'
+                                  : 'border-[var(--border)] bg-[var(--paper)]/50 opacity-70'
                             }`}
                           >
-                            {st.replace(/_/g, ' ')}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                done
+                                  ? 'bg-[var(--leaf)] text-white'
+                                  : 'border border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {done ? '✓' : idx + 1}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold tracking-wide sm:text-[10px] ${
+                                done ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {st.replace(/_/g, ' ')}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
                   )}
 
                   <ul className="mt-4 space-y-1 border-t border-dashed border-[var(--border)] pt-3 text-xs">

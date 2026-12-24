@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CartSheet, type SheetCartState } from '@/components/CartSheet';
+import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
 
 interface MenuDish {
@@ -41,6 +43,18 @@ export default function RestaurantPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [cart, setCart] = useState<SheetCartState | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/cart')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.cart) setCart(json.cart);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -74,6 +88,7 @@ export default function RestaurantPage() {
         setToast({ kind: 'err', text: json.message ?? 'Dish could not be added.' });
         return;
       }
+      if (json.cart) setCart(json.cart);
       setToast({
         kind: 'ok',
         text: `Added ${dish.name} — ticket total now ₹${json.cart?.total ?? 0}.`,
@@ -152,61 +167,94 @@ export default function RestaurantPage() {
             <h2 className="mt-8 font-display text-xl font-bold">
               Safety-Checked Menu ({menu.length})
             </h2>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            <ul className="kp-tilt-stage mt-3 grid gap-3 sm:grid-cols-2">
               {menu.map((dish) => {
                 const blocked = dish.safety_status !== 'safe';
+                const safeAlt = blocked ? menu.find((m) => m.safety_status === 'safe') : null;
                 return (
                   <li
                     key={dish.dish_id}
-                    className={`ticket-stamp flex flex-col justify-between rounded-lg border p-4 font-ticket text-sm ${
+                    className={`kp-card-3d ticket-stamp flex flex-col justify-between rounded-xl border p-4 font-ticket text-sm ${
                       blocked
                         ? 'border-[var(--chilli)]/40 bg-[var(--chilli)]/5'
                         : 'border-[var(--border)] bg-[var(--paper-elevated)]'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`font-semibold ${
-                            blocked ? 'line-through decoration-[var(--chilli)] decoration-2 text-[var(--ink-muted)]' : ''
-                          }`}
-                        >
-                          {dish.name}
-                        </span>
-                        <span className="shrink-0 font-bold">₹{dish.price}</span>
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
-                        <span className="rounded bg-[var(--paper)] px-1.5 py-0.5">
-                          {dish.jain_friendly ? 'JAIN' : dish.veg_type.toUpperCase()}
-                        </span>
-                        <span className="rounded bg-[var(--paper)] px-1.5 py-0.5">
-                          spice {dish.spice_level}/5
-                        </span>
-                        <span className="rounded bg-[var(--paper)] px-1.5 py-0.5">
-                          ★ {dish.rating.toFixed(1)}
-                        </span>
-                        {dish.allergens && dish.allergens.length > 0 && (
-                          <span className="rounded bg-[var(--turmeric)]/15 px-1.5 py-0.5 text-[var(--turmeric)]">
-                            {dish.allergens.join(', ')}
+                    <div className="flex items-start gap-3">
+                      <DishArt
+                        name={dish.name}
+                        cuisine={restaurant.cuisine}
+                        blocked={blocked}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span
+                            className={`font-semibold leading-snug ${
+                              blocked
+                                ? 'line-through decoration-[var(--chilli)] decoration-2 text-[var(--ink-muted)]'
+                                : ''
+                            }`}
+                          >
+                            {dish.name}
                           </span>
+                          <span className="shrink-0 font-bold">₹{dish.price}</span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-1 text-[10px]">
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-bold ${
+                              dish.veg_type === 'veg'
+                                ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                                : dish.veg_type === 'egg'
+                                  ? 'bg-[var(--turmeric)]/20 text-[var(--turmeric)]'
+                                  : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                            }`}
+                          >
+                            {dish.jain_friendly ? 'JAIN' : dish.veg_type.toUpperCase()}
+                          </span>
+                          <span className="rounded bg-[var(--paper)] px-1.5 py-0.5">
+                            spice {dish.spice_level}/5
+                          </span>
+                          <span className="rounded bg-[var(--paper)] px-1.5 py-0.5">
+                            ~{dish.eta_minutes}m
+                          </span>
+                          {!blocked ? (
+                            <span className="rounded bg-[var(--leaf)]/15 px-1.5 py-0.5 text-[var(--leaf)]">
+                              ✓ SAFE
+                            </span>
+                          ) : (
+                            <span className="rounded bg-[var(--chilli)]/15 px-1.5 py-0.5 text-[var(--chilli)]">
+                              ✕ BLOCKED
+                            </span>
+                          )}
+                        </div>
+                        {blocked && (
+                          <div className="mt-2 space-y-1 text-[11px]">
+                            <p className="text-[var(--chilli)]">
+                              ✕ {dish.safety_reasons.join(' ')}
+                            </p>
+                            {safeAlt && restaurant.is_open && (
+                              <button
+                                type="button"
+                                onClick={() => void addDish(safeAlt)}
+                                className="font-semibold text-[var(--leaf)] underline"
+                              >
+                                Try safe alt: {safeAlt.name} (₹{safeAlt.price}) →
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
-                      {blocked && (
-                        <p className="mt-2 text-[11px] text-[var(--chilli)]">
-                          ✕ {dish.safety_reasons.join(' ')}
-                        </p>
-                      )}
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2">
                       <span className="text-[10px] text-[var(--ink-muted)]">
-                        {dish.dish_id} · {dish.prep_minutes}m prep
+                        {dish.dish_id} · ★ {dish.rating.toFixed(1)} · {dish.prep_minutes}m prep
                       </span>
                       <button
                         type="button"
                         disabled={blocked || !restaurant.is_open || addingId === dish.dish_id}
                         onClick={() => void addDish(dish)}
-                        className="rounded bg-[var(--ink)] px-3 py-1 text-xs font-semibold text-[var(--paper)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--paper)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {addingId === dish.dish_id ? 'Adding…' : blocked ? 'Blocked' : '+ Add'}
                       </button>
@@ -215,6 +263,24 @@ export default function RestaurantPage() {
                 );
               })}
             </ul>
+
+            {cart && cart.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-[var(--ink)] px-4 py-2.5 font-ticket text-xs font-bold text-[var(--paper)] shadow-lg md:bottom-6"
+              >
+                <span>Open Ticket ({cart.items.reduce((s, i) => s + i.quantity, 0)})</span>
+                <span>₹{cart.total}</span>
+              </button>
+            )}
+
+            <CartSheet
+              open={cartOpen}
+              onClose={() => setCartOpen(false)}
+              cart={cart}
+              onCartUpdated={setCart}
+            />
           </>
         )}
       </main>

@@ -1,5 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import { BottomTabs } from '@/components/BottomTabs';
+import { PwaRegister } from '@/components/PwaRegister';
 import './globals.css';
 
 const dmSans = DM_Sans({
@@ -21,6 +23,17 @@ export const metadata: Metadata = {
   title: 'Twiggy Genie — The Kitchen Pass',
   description:
     'Order food safely from any AI assistant over MCP. Strict diet, allergen, budget, and prompt-injection guardrails enforced in code.',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon.svg' },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f7f1e5' },
+    { media: '(prefers-color-scheme: dark)', color: '#171412' },
+  ],
 };
 
 export default function RootLayout({
@@ -33,7 +46,11 @@ export default function RootLayout({
       lang="en"
       className={`${dmSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="kp-bottom-pad min-h-screen antialiased">
+        <PwaRegister />
+        {children}
+        <BottomTabs />
+      </body>
     </html>
   );
 }
