@@ -6,6 +6,7 @@ import { AppError, type SafeAlternative } from '@/lib/errors';
 import { scoreCandidate } from '@/lib/ranking';
 import {
   evaluateDishSafety,
+  normalizeAllergen,
   sanitizeUntrustedDescription,
   type SafetyProfile,
   type SafetyResult,
@@ -45,6 +46,8 @@ export interface DishPreview {
   reasons: string[];
   safety_status: 'safe' | 'blocked';
   safety_reasons: string[];
+  inferred_allergens: string[];
+  allergen_data_status: 'verified' | 'inferred_risk' | 'unknown';
 }
 
 export interface RestaurantSearchItem {
@@ -141,6 +144,14 @@ function annotateDish(
       reasons: rank.reasons,
       safety_status: safety.safe ? 'safe' : 'blocked',
       safety_reasons: safety.reasons,
+      inferred_allergens: safety.inferred_allergens,
+      allergen_data_status: !Array.isArray(dish.allergens)
+        ? 'unknown'
+        : safety.inferred_allergens.some(
+              (a) => !dish.allergens!.map(normalizeAllergen).includes(a),
+            )
+          ? 'inferred_risk'
+          : 'verified',
     },
   };
 }

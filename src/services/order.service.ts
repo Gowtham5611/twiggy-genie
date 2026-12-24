@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { getDb, withTransaction } from '@/db';
 import {
   cartItems,
@@ -293,10 +293,17 @@ export async function placeOrder(
       throw new AppError('EMPTY_CART', 'Your cart is empty.', 400);
     }
 
-    // 2. Triple enforcement #3: re-verify every item with safety.ts inside the transaction.
+    // 2. Triple enforcement #3: re-verify dish ownership and every safety rule inside the transaction.
     let subtotal = 0;
     let maxPrep = 0;
     for (const { item, dish } of rows) {
+      if (dish.restaurantId !== restaurant.id) {
+        throw new AppError(
+          'CROSS_RESTAURANT_CART',
+          `${dish.name} does not belong to ${restaurant.name}. Clear your cart and try again.`,
+          409,
+        );
+      }
       const safety = evaluateDishSafety(
         {
           id: dish.id,
@@ -523,11 +530,27 @@ export async function listOrders(userId: string): Promise<OrderSummary[]> {
     .orderBy(desc(orders.placedAt))
     .limit(50);
 
+  if (rows.length === 0) return [];
+
+  // Batch fetch all order items in 1 query (avoids N+1 queries on order history).
+  const orderIds = rows.map((r) => r.order.id);
+  const allItems = await db
+    .select()
+    .from(orderItems)
+    .where(inArray(orderItems.orderId, orderIds));
+  const itemsByOrder = new Map<string, Array<typeof orderItems.$inferSelect>>();
+  for (const item of allItems) {
+    const list = itemsByOrder.get(item.orderId) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.orderId, list);
+  }
+
   const now = new Date();
   const summaries: OrderSummary[] = [];
   for (const { order, restaurantName } of rows) {
-    const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-    summaries.push(await hydrateOrderSummary(order, restaurantName, items, now));
+    summaries.push(
+      await hydrateOrderSummary(order, restaurantName, itemsByOrder.get(order.id) ?? [], now),
+    );
   }
   return summaries;
 }

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
+import { SafetyPassport } from '@/components/SafetyPassport';
 
 interface MenuDish {
   dish_id: string;
@@ -18,8 +19,12 @@ interface MenuDish {
   prep_minutes: number;
   rating: number;
   eta_minutes: number;
+  score?: number;
+  reasons?: string[];
   safety_status: 'safe' | 'blocked';
   safety_reasons: string[];
+  inferred_allergens?: string[];
+  allergen_data_status?: 'verified' | 'inferred_risk' | 'unknown';
 }
 
 interface RestaurantInfo {
@@ -243,6 +248,7 @@ export default function RestaurantPage() {
                             )}
                           </div>
                         )}
+                        <SafetyPassport dish={dish} restaurantOpen={restaurant.is_open} />
                       </div>
                     </div>
 

@@ -39,6 +39,8 @@ const dishPreviewSchema = z.object({
   reasons: z.array(z.string()),
   safety_status: z.enum(['safe', 'blocked']),
   safety_reasons: z.array(z.string()),
+  inferred_allergens: z.array(z.string()).optional(),
+  allergen_data_status: z.enum(['verified', 'inferred_risk', 'unknown']).optional(),
 });
 
 const cartViewSchema = z.object({
