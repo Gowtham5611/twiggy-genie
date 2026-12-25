@@ -1,10 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { PRESET_AVATARS, PresetAvatarArt, UserAvatar } from '@/components/UserAvatar';
+
+const ProfilePantryScene = dynamic(
+  () => import('@/components/scenes/ProfilePantryScene').then((m) => m.ProfilePantryScene),
+  { ssr: false },
+);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -233,6 +239,16 @@ export default function ProfilePage() {
               >
                 Log out
               </button>
+            </div>
+
+            <div className="mt-5">
+              <ProfilePantryScene
+                diet={profile.diet}
+                allergens={profile.allergens}
+                avatarPreset={profile.avatar_preset}
+                hasAvatarUpload={profile.has_avatar_upload}
+                avatarVersion={avatarVersion}
+              />
             </div>
 
             <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)] p-3.5">
