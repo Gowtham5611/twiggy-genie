@@ -247,6 +247,10 @@ body {
   animation-delay: 0.35s;
 }
 
+.lk-root {
+  contain: layout paint;
+}
+
 .lk-root[data-paused="true"] *,
 .lk-root[data-paused="true"] *::before,
 .lk-root[data-paused="true"] *::after {

@@ -237,12 +237,14 @@ function SceneArt({ state }: { state: KitchenSceneState }) {
             </g>
           </g>
           {/* Tossing wok */}
-          <g className="lk-wok-big" style={{ transformOrigin: '250px 66px' }} transform="translate(184, 34)">
-            <circle cx="42" cy="14" r="4" fill="var(--chilli)" />
-            <circle cx="58" cy="8" r="3.5" fill="var(--leaf)" />
-            <circle cx="28" cy="18" r="3" fill="var(--turmeric)" />
-            <path d="M12 28 C12 48 26 56 48 56 C70 56 84 48 84 28 Z" fill="url(#lkPot)" stroke="var(--ink)" strokeWidth="1.8" />
-            <path d="M84 34 L112 22" stroke="var(--chilli)" strokeWidth="5.5" strokeLinecap="round" />
+          <g transform="translate(184, 34)">
+            <g className="lk-wok-big" style={{ transformOrigin: '48px 34px' }}>
+              <circle cx="42" cy="14" r="4" fill="var(--chilli)" />
+              <circle cx="58" cy="8" r="3.5" fill="var(--leaf)" />
+              <circle cx="28" cy="18" r="3" fill="var(--turmeric)" />
+              <path d="M12 28 C12 48 26 56 48 56 C70 56 84 48 84 28 Z" fill="url(#lkPot)" stroke="var(--ink)" strokeWidth="1.8" />
+              <path d="M84 34 L112 22" stroke="var(--chilli)" strokeWidth="5.5" strokeLinecap="round" />
+            </g>
           </g>
         </g>
       )}
