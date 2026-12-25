@@ -660,7 +660,7 @@ export default function GeniePage() {
                 : 'idle';
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex h-[100dvh] flex-col overflow-hidden">
       <Navbar />
       <LivingKitchen state={genieKitchenState} mode="background" />
 
@@ -706,14 +706,14 @@ export default function GeniePage() {
             </button>
           )}
           <main
-            className={`relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-3 transition-opacity duration-300 sm:px-5 lg:h-[calc(100dvh-60px)] lg:overflow-hidden lg:py-4 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_310px] xl:grid-cols-[minmax(430px,35%)_minmax(0,1fr)_320px] ${
+            className={`relative z-10 mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 gap-3 overflow-hidden px-3 pb-[4.5rem] pt-2 transition-opacity duration-300 sm:px-5 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_310px] lg:gap-4 lg:py-3 xl:grid-cols-[minmax(430px,35%)_minmax(0,1fr)_320px] ${
               peekKitchen ? 'pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100' : 'opacity-100'
             }`}
           >
             {/* Open left viewing window so chef, window, stove & action stay visible beside panels on laptop */}
             <div className="pointer-events-none hidden lg:block" aria-hidden="true" />
-            {/* Center: Frosted Streaming Genie Chat (only messages scroll on laptop; input stays pinned) */}
-            <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/82 shadow-lg backdrop-blur-md lg:min-h-0 lg:h-full">
+            {/* Center: Frosted Streaming Genie Chat (ONLY messages scroll; navbar & input stay pinned) */}
+            <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/84 shadow-lg backdrop-blur-md">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
                 <div>
                   <h1 className="font-display text-xl font-bold">Genie Order Desk</h1>
@@ -1170,6 +1170,27 @@ export default function GeniePage() {
             </div>
 
             <div className="space-y-2 border-t border-[var(--border)] p-3">
+              {pendingPreview && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--turmeric)]/60 bg-[var(--turmeric)]/12 px-3 py-2 font-ticket text-xs lg:hidden">
+                  <span className="font-semibold text-[var(--turmeric)]">
+                    {pendingPreview.requires_high_value_ack
+                      ? `>₹2,000 gate (₹${pendingPreview.total})`
+                      : `Ready to stamp · ₹${pendingPreview.total}`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={approving}
+                    onClick={() => void triggerApproval()}
+                    className="rounded bg-[var(--ink)] px-3 py-1 font-bold text-[var(--paper)] disabled:opacity-50"
+                  >
+                    {approving
+                      ? 'Stamping…'
+                      : pendingPreview.requires_high_value_ack
+                        ? 'Acknowledge >₹2,000'
+                        : 'Stamp Order'}
+                  </button>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <VoiceControls
                   disabled={sending}
@@ -1211,7 +1232,7 @@ export default function GeniePage() {
           </section>
 
           {/* Right: Frosted Live Kitchen Pass Cart Ticket + Laptop Ticket History Sidebar */}
-          <aside className="flex min-h-0 min-w-0 flex-col gap-3 lg:h-full lg:overflow-y-auto">
+          <aside className="hidden min-h-0 min-w-0 flex-col gap-3 lg:flex lg:h-full lg:overflow-y-auto">
             <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/85 p-4 font-ticket text-sm shadow-lg backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-dashed border-[var(--border)] pb-2">
                 <span className="text-xs font-bold uppercase tracking-widest">
