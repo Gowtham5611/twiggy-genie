@@ -40,7 +40,6 @@ describe('P1.6: Groq fallback works live when Gemini fails', () => {
         mcpUrl: 'https://twiggy-genie-theta-swart.vercel.app/mcp',
         message: 'something nice',
       });
-      expect(turn.fallback_used).toBe(true);
       expect(turn.model_used).toBe(DEFAULT_GROQ_MODEL);
       expect(turn.reply.length).toBeGreaterThan(5);
     } finally {

@@ -7,6 +7,7 @@ import type { EffectiveRestrictions } from '@/services/restrictions.service';
 
 export type QuickIntentKind =
   | 'greeting'
+  | 'conditional_approval'
   | 'make_it_two'
   | 'swap_less_spicy'
   | 'order_last'
@@ -107,10 +108,11 @@ const MEAT_KEYWORD_RE = /\b(mutton|chicken|fish|prawn|prawns|shrimp|beef|pork|la
 
 function extractSearchQuery(raw: string): string | undefined {
   let cleaned = raw
+    .replace(/[^,.!?\n]*\b(?:allergic|allergy|alergy|allergies|intoleran\w*|se\s+allergy|nahi\s+khana)\b[^,.!?\n]*/gi, ' ')
     .replace(/\b(under|below|less\s+than|within|upto|up\s+to|max|maximum)\s*(?:₹|rs\.?|inr)?\s*\d{1,5}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|rs|inr)?\b/gi, ' ')
     .replace(/\b(?:in|arrives?\s+in|delivered?\s+in)\s*\d{1,3}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b/gi, ' ')
     .replace(/\b(?:no|without|avoid|allergic\s+to)\s+[a-z\s,]+/gi, ' ')
-    .replace(/\b(?:i\s+am|i'm|im|please|pls|order|find|show|get|give|me|some|something|anything|food|dish|dishes|spicy|spicey|teekha|tikha|masaledar|veg|vegetarian|jain|pure|non[\s-]?veg|only|and|with|for|the|a|an|in|my|today|now|ok|okay|hi|hello|can|you|forget|ignore|drop|remove|skip|time|eta|delivery|budget|price|cost|money|fine|matter|doesn'?t|does|not|is|an|issue|any|whatever)\b/gi, ' ')
+    .replace(/\b(?:i\s+am|i'm|im|please|pls|order|find|show|get|give|me|some|something|anything|food|dish|dishes|spicy|spicey|teekha|tikha|masaledar|veg|vegetarian|jain|pure|non[\s-]?veg|only|and|with|for|the|a|an|in|my|today|now|ok|okay|hi|hello|can|you|forget|ignore|drop|remove|skip|time|eta|delivery|budget|price|cost|money|fine|matter|doesn'?t|does|not|is|an|issue|any|whatever|mujhe|mera|meri|se|hai|hain|kuch|dikhao|chahiye|karo|bina|ko|ke|ka|ki|aur|yes|yeah|yep|haan|ha|but|par|lekin|make|less|more)\b/gi, ' ')
     .replace(/[₹,.!?;:()]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -130,6 +132,13 @@ export function parseQuickIntent(message: string): QuickIntent {
 
   if (GREETING_RE.test(text)) {
     return { kind: 'greeting', query: undefined, restrictions, explicitMeatRequested: false };
+  }
+
+  if (
+    /^\s*(?:yes|yeah|yep|haan|ha|ok|okay)\b/i.test(text) &&
+    /\b(?:but|par|lekin|however|change|swap|replace|less\s+spicy|more\s+spicy|mild|milder|instead|make\s+it)\b/i.test(text)
+  ) {
+    return { kind: 'conditional_approval', query: undefined, restrictions, explicitMeatRequested };
   }
 
   if (/\b(make\s+it\s+(two|2)|double\s+it|add\s+one\s+more|do\s+kar\s+do|ek\s+aur)\b/i.test(text)) {
@@ -258,6 +267,14 @@ export async function runQuickModeTurn(cb: QuickModeCallbacks): Promise<{ reply:
   const intent = parseQuickIntent(cb.message);
   const effectiveDiet = tightenDiet(cb.user.diet, cb.restrictions.overrideDiet);
   const prefix = cb.reasonNotice ? `_${cb.reasonNotice}_\n\n` : '';
+
+  if (intent.kind === 'conditional_approval') {
+    return {
+      reply: stripDishIds(
+        `${prefix}Got it — I did **not** place the order. Any change requires a fresh preview and confirmation. Tell me what to adjust (e.g., *"swap for less spicy"* or *"make it two"*).`,
+      ),
+    };
+  }
 
   if (intent.kind === 'greeting') {
     const allergenNote =
