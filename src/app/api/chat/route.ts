@@ -20,6 +20,7 @@ const chatBodySchema = z.object({
   message: z.string().trim().min(1).max(2000),
   conversation_id: z.string().uuid().nullable().optional(),
   source: z.enum(['text', 'voice']).optional(),
+  mode: z.enum(['auto', 'quick']).optional(),
   client_request_id: z.string().trim().min(6).max(80).optional(),
 });
 
@@ -166,6 +167,7 @@ export async function POST(request: Request) {
             message: parsed.data.message,
             conversationId: parsed.data.conversation_id ?? null,
             inputSource: parsed.data.source ?? 'text',
+            mode: parsed.data.mode ?? 'auto',
             onEvent: send,
           });
         } catch (err) {

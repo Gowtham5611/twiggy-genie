@@ -1,8 +1,19 @@
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createGroq } from '@ai-sdk/groq';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { jsonSchema, stepCountIs, streamText, tool, type ModelMessage } from 'ai';
 import { isClearApproval, shouldAutoApproveText } from '@/agent/approval-parser';
+import {
+  DEFAULT_CLOUDFLARE_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
+  TOTAL_TURN_BUDGET_MS,
+  buildProviderChain,
+  computeProviderTimeoutMs,
+  isProviderCoolingDown,
+  isTransientError,
+  recordProviderFailure,
+} from '@/agent/providers';
+import { runQuickModeTurn } from '@/agent/quick-mode';
 import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
@@ -20,10 +31,13 @@ import {
 } from '@/services/restrictions.service';
 import { expandAllergen, tightenDiet } from '@/services/safety';
 
-export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-export const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+export {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
+  DEFAULT_CLOUDFLARE_MODEL,
+};
 const MAX_AGENT_STEPS = 8;
-const PROVIDER_TIMEOUT_MS = 45_000;
 
 export interface ToolTraceEntry {
   tool: string;
@@ -343,6 +357,7 @@ export interface RunGenieParams {
   message: string;
   conversationId?: string | null;
   inputSource?: 'text' | 'voice';
+  mode?: 'auto' | 'quick';
   onEvent?: (event: GenieStreamEvent) => void;
 }
 
@@ -650,6 +665,78 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       // Non-fatal: agent can still call view_cart manually
     }
 
+    // Shared MCP tool executor used identically by all 4 AI providers AND Quick Mode (no AI).
+    const executeMcpTool = async (
+      toolName: string,
+      rawArgs: unknown,
+    ): Promise<{ isError: boolean; output: Record<string, any> }> => {
+      const t0 = Date.now();
+      const args =
+        rawArgs && typeof rawArgs === 'object' ? (rawArgs as Record<string, unknown>) : {};
+      const enforcedArgs = injectCodeRestrictions(
+        toolName,
+        args,
+        params.user,
+        restrictions,
+        parsedRestrictions.minSpice,
+      );
+      const label = TOOL_LABELS[toolName] ?? toolName;
+      emit({ type: 'tool_start', tool: toolName, label, input: enforcedArgs });
+
+      const rawResult = await mcpClient.callTool({
+        name: toolName,
+        arguments: enforcedArgs,
+      });
+      const output = parseMcpToolOutput(rawResult) as Record<string, any>;
+      const isError = Boolean(rawResult.isError);
+
+      // Any cart modification clears any pending preview, requiring a fresh preview_order.
+      if (toolName === 'add_to_cart' && !isError) {
+        cartMutated = true;
+        await clearPendingPreview(conv.id);
+        pendingPreview = null;
+        if (output.cart) {
+          latestCart = output.cart;
+          emit({ type: 'cart', cart: output.cart });
+        }
+      } else if (toolName === 'view_cart' && !isError && output.cart) {
+        latestCart = output.cart;
+        emit({ type: 'cart', cart: output.cart });
+      } else if (toolName === 'preview_order' && !isError) {
+        pendingPreview = {
+          confirmation_id: output.confirmation_id ?? null,
+          requires_high_value_ack: Boolean(output.requires_high_value_ack),
+          total: output.cart?.total ?? null,
+          cart_hash: output.cart?.cart_hash ?? null,
+          exceeds_default_budget: Boolean(output.exceeds_default_budget),
+          budget_warning: output.budget_warning ?? null,
+        };
+        await setPendingPreview(conv.id, {
+          confirmationId: pendingPreview.confirmation_id,
+          cartHash: pendingPreview.cart_hash ?? '',
+          requiresHighValueAck: pendingPreview.requires_high_value_ack,
+          total: pendingPreview.total ?? 0,
+        });
+        emit({ type: 'preview', preview: pendingPreview });
+        if (output.cart) {
+          latestCart = output.cart;
+          emit({ type: 'cart', cart: output.cart });
+        }
+      }
+
+      const entry: ToolTraceEntry = {
+        tool: toolName,
+        label,
+        input: enforcedArgs,
+        output,
+        isError,
+        duration_ms: Date.now() - t0,
+      };
+      toolTrace.push(entry);
+      emit({ type: 'tool_end', entry });
+      return { isError, output };
+    };
+
     const { tools: mcpTools } = await mcpClient.listTools();
 
     // Physically exclude place_order from the LLM's tool dictionary.
@@ -662,73 +749,32 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
         description: mcpTool.description ?? mcpTool.name,
         inputSchema: jsonSchema(safeSchema as any),
         execute: async (rawArgs: unknown) => {
-          const t0 = Date.now();
-          const args =
-            rawArgs && typeof rawArgs === 'object' ? (rawArgs as Record<string, unknown>) : {};
-          const enforcedArgs = injectCodeRestrictions(
-            mcpTool.name,
-            args,
-            params.user,
-            restrictions,
-            parsedRestrictions.minSpice,
-          );
-          const label = TOOL_LABELS[mcpTool.name] ?? mcpTool.name;
-          emit({ type: 'tool_start', tool: mcpTool.name, label, input: enforcedArgs });
-
-          const rawResult = await mcpClient.callTool({
-            name: mcpTool.name,
-            arguments: enforcedArgs,
-          });
-          const output = parseMcpToolOutput(rawResult) as Record<string, any>;
-          const isError = Boolean(rawResult.isError);
-
-          // Any cart modification clears any pending preview, requiring a fresh preview_order.
-          if (mcpTool.name === 'add_to_cart' && !isError) {
-            cartMutated = true;
-            await clearPendingPreview(conv.id);
-            pendingPreview = null;
-            if (output.cart) {
-              latestCart = output.cart;
-              emit({ type: 'cart', cart: output.cart });
-            }
-          } else if (mcpTool.name === 'view_cart' && !isError && output.cart) {
-            latestCart = output.cart;
-            emit({ type: 'cart', cart: output.cart });
-          } else if (mcpTool.name === 'preview_order' && !isError) {
-            pendingPreview = {
-              confirmation_id: output.confirmation_id ?? null,
-              requires_high_value_ack: Boolean(output.requires_high_value_ack),
-              total: output.cart?.total ?? null,
-              cart_hash: output.cart?.cart_hash ?? null,
-              exceeds_default_budget: Boolean(output.exceeds_default_budget),
-              budget_warning: output.budget_warning ?? null,
-            };
-            await setPendingPreview(conv.id, {
-              confirmationId: pendingPreview.confirmation_id,
-              cartHash: pendingPreview.cart_hash ?? '',
-              requiresHighValueAck: pendingPreview.requires_high_value_ack,
-              total: pendingPreview.total ?? 0,
-            });
-            emit({ type: 'preview', preview: pendingPreview });
-            if (output.cart) {
-              latestCart = output.cart;
-              emit({ type: 'cart', cart: output.cart });
-            }
-          }
-
-          const entry: ToolTraceEntry = {
-            tool: mcpTool.name,
-            label,
-            input: enforcedArgs,
-            output,
-            isError,
-            duration_ms: Date.now() - t0,
-          };
-          toolTrace.push(entry);
-          emit({ type: 'tool_end', entry });
+          const { output } = await executeMcpTool(mcpTool.name, rawArgs);
           return output;
         },
       });
+    }
+
+    // Extract last safe dish_id discussed in history (used by Quick Mode "ok order it").
+    let lastDishIdFromHistory: string | null = null;
+    for (let h = historyRows.length - 1; h >= 0 && !lastDishIdFromHistory; h--) {
+      const tr = (historyRows[h]?.toolTrace ?? []) as ToolTraceEntry[];
+      if (!Array.isArray(tr)) continue;
+      for (const entry of tr) {
+        if (entry.isError) continue;
+        const out = entry.output as Record<string, any> | null;
+        if (entry.tool === 'search_restaurants' && out?.restaurants?.[0]?.top_dishes?.[0]?.dish_id) {
+          lastDishIdFromHistory = String(out.restaurants[0].top_dishes[0].dish_id);
+          break;
+        }
+        if (entry.tool === 'get_menu' && Array.isArray(out?.menu)) {
+          const safe = out.menu.find((d: any) => d?.safety_status === 'safe');
+          if (safe?.dish_id) {
+            lastDishIdFromHistory = String(safe.dish_id);
+            break;
+          }
+        }
+      }
     }
 
     const systemPrompt = buildSystemPrompt(
@@ -737,34 +783,15 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       parsedRestrictions.thirdPartyNotes,
       latestCart,
     );
-    const providers: Array<{ name: string; model: () => any }> = [];
-    if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      const google = createGoogleGenerativeAI({
-        apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-      });
-      providers.push({
-        name: DEFAULT_GEMINI_MODEL,
-        model: () => google(DEFAULT_GEMINI_MODEL),
-      });
-    }
-    if (process.env.GROQ_API_KEY) {
-      const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
-      providers.push({
-        name: DEFAULT_GROQ_MODEL,
-        model: () => groq(DEFAULT_GROQ_MODEL),
-      });
-    }
 
-    if (providers.length === 0) {
-      throw new AppError(
-        'NO_LLM_CONFIGURED',
-        'No LLM API key is configured. Browsing, cart, and checkout still work normally.',
-        503,
-      );
-    }
+    const allConfigured = buildProviderChain(process.env);
+    const providers =
+      params.mode === 'quick'
+        ? []
+        : allConfigured.filter((p) => !isProviderCoolingDown(p.id));
 
     let reply = '';
-    let modelUsed = providers[0]!.name;
+    let modelUsed = providers[0]?.name ?? 'quick-mode-no-ai';
     let fallbackUsed = false;
     let inputTokens = 0;
     let outputTokens = 0;
@@ -772,20 +799,26 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     let lastError: unknown = null;
 
     const MAX_RETRIES_PER_PROVIDER = 1;
-    const isTransientError = (err: unknown): boolean => {
-      const msg = err instanceof Error ? err.message : String(err);
-      return /429|503|502|504|rate limit|quota|resource_exhausted|unavailable|high demand|fetch failed|econnreset|timeout|aborted/i.test(
-        msg,
-      );
-    };
+    const deadlineAt = startedAt + TOTAL_TURN_BUDGET_MS;
 
     for (let i = 0; i < providers.length; i++) {
+      const remainingMs = deadlineAt - Date.now();
+      const timeoutMs = computeProviderTimeoutMs(remainingMs);
+      if (timeoutMs < 2_000) {
+        lastError = lastError ?? new Error('Total turn budget exhausted before trying next provider.');
+        break;
+      }
+
       const provider = providers[i]!;
       modelUsed = provider.name;
       fallbackUsed = i > 0;
       let providerSucceeded = false;
 
       for (let attempt = 0; attempt <= MAX_RETRIES_PER_PROVIDER; attempt++) {
+        const attemptRemaining = deadlineAt - Date.now();
+        const attemptTimeout = computeProviderTimeoutMs(attemptRemaining);
+        if (attemptTimeout < 2_000) break;
+
         let chunkEmitted = false;
         try {
           const streamResult = streamText({
@@ -794,7 +827,7 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
             messages: modelMessages,
             tools: aiTools,
             stopWhen: stepCountIs(MAX_AGENT_STEPS),
-            abortSignal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+            abortSignal: AbortSignal.timeout(attemptTimeout),
           });
 
           let buffer = '';
@@ -818,19 +851,23 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
           break;
         } catch (err) {
           lastError = err;
+          recordProviderFailure(provider.id, err);
           const errName = err instanceof Error ? err.name : 'UnknownError';
           const errMsg = (err instanceof Error ? err.message : String(err)).slice(0, 180);
           console.warn(
-            `[genie-provider-error] provider=${provider.name} attempt=${attempt} chunk=${chunkEmitted} mutated=${cartMutated} ${errName}: ${errMsg}`,
+            `[genie-provider-error] provider=${provider.id}/${provider.name} attempt=${attempt} chunk=${chunkEmitted} mutated=${cartMutated} ${errName}: ${errMsg}`,
           );
           // Never retry/fallback after partial text OR after a cart mutation (prevents duplicate adds/orders).
           if (chunkEmitted || cartMutated) {
             providerSucceeded = true;
             break;
           }
-          const canRetry = attempt < MAX_RETRIES_PER_PROVIDER && isTransientError(err);
+          const canRetry =
+            attempt < MAX_RETRIES_PER_PROVIDER &&
+            isTransientError(err) &&
+            deadlineAt - Date.now() > 4_000;
           if (canRetry) {
-            await new Promise((r) => setTimeout(r, 650 + Math.floor(Math.random() * 250)));
+            await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 200)));
             continue;
           }
           break;
@@ -838,6 +875,32 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       }
 
       if (providerSucceeded) break;
+    }
+
+    // Quick Mode fallback (no AI): parse in code, search/add/preview through the exact same /mcp client.
+    if (!reply && !cartMutated) {
+      const reasonNotice =
+        params.mode === 'quick'
+          ? 'Quick Mode (no AI — code-only over /mcp, same safety & approval rules).'
+          : allConfigured.length === 0
+            ? 'No AI provider keys configured — switched to Quick Mode (code-only over /mcp).'
+            : providers.length === 0
+              ? 'AI providers are temporarily cooling down — switched to Quick Mode (code-only over /mcp).'
+              : 'AI providers are unavailable right now — switched to Quick Mode (code-only over /mcp).';
+      emit({ type: 'status', label: 'Running Quick Mode (no AI) over /mcp…' });
+      const quick = await runQuickModeTurn({
+        callTool: (name, args) => executeMcpTool(name, args),
+        user: params.user,
+        restrictions,
+        message: params.message,
+        lastDishIdFromHistory,
+        reasonNotice,
+      });
+      reply = quick.reply;
+      modelUsed = 'quick-mode-no-ai';
+      fallbackUsed = params.mode !== 'quick';
+      lastError = null;
+      emit({ type: 'delta', text: reply });
     }
 
     if (lastError && !reply) {
