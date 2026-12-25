@@ -1,8 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
+
+const GroupTableScene = dynamic(
+  () => import('@/components/scenes/GroupTableScene').then((m) => m.GroupTableScene),
+  { ssr: false },
+);
 
 interface RestOption {
   id: string;
@@ -182,6 +188,13 @@ export default function GroupOrganiserPage() {
           Order together · Share a private table link
         </p>
         <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
+
+        <div className="mt-5">
+          <GroupTableScene
+            members={unauth ? [] : groups.slice(0, 6).map((g) => g.title)}
+            title="Order Together Around One Table"
+          />
+        </div>
 
         {loading ? (
           <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
