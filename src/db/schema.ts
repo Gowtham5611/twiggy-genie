@@ -30,6 +30,8 @@ export const users = pgTable(
     diet: dietEnum('diet').notNull().default('veg'),
     allergens: text('allergens').array().notNull().default([]),
     defaultBudget: integer('default_budget'),
+    avatarPreset: text('avatar_preset'),
+    avatarDataUrl: text('avatar_data_url'),
     isEvalUser: boolean('is_eval_user').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

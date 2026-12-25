@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserAvatar } from '@/components/UserAvatar';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -22,6 +23,8 @@ interface HeaderUser {
   city: string;
   diet: string;
   allergens: string[];
+  avatar_preset?: string | null;
+  has_avatar_upload?: boolean;
 }
 
 export function Navbar() {
@@ -106,9 +109,9 @@ export function Navbar() {
               <Link
                 href="/profile"
                 data-testid="header-user-badge"
-                className="flex items-center gap-1.5 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 px-2.5 py-1 font-ticket text-[11px] font-semibold text-[var(--leaf)]"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 py-0.5 pl-1 pr-2.5 font-ticket text-[11px] font-semibold text-[var(--leaf)]"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--leaf)]" />
+                <UserAvatar preset={user.avatar_preset} hasUpload={user.has_avatar_upload} size={22} />
                 <span>{shortBadge}</span>
                 <span className="hidden text-[10px] opacity-80 lg:inline">
                   · {user.diet}
@@ -143,10 +146,10 @@ export function Navbar() {
             <Link
               href="/profile"
               data-testid="header-user-badge-mobile"
-              className="flex items-center gap-1 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 px-2 py-1 font-ticket text-[10px] font-bold text-[var(--leaf)]"
+              className="flex items-center gap-1 rounded-full border border-[var(--leaf)]/50 bg-[var(--leaf)]/10 py-0.5 pl-0.5 pr-2 font-ticket text-[10px] font-bold text-[var(--leaf)]"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--leaf)]" />
-              {shortBadge}
+              <UserAvatar preset={user.avatar_preset} hasUpload={user.has_avatar_upload} size={20} />
+              <span>{shortBadge}</span>
             </Link>
           )}
           <button
