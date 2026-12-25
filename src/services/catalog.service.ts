@@ -281,11 +281,11 @@ export async function searchRestaurants(
           if (!DESSERT_NAME_PATTERN.test(d.name)) return false;
         }
         if (queryNorm && namedQueryMatched === null && !wantsDessert) {
-          const restHit =
-            r.name.toLowerCase().includes(queryNorm) ||
-            r.cuisine.toLowerCase().includes(queryNorm);
+          // Match actual dish names or restaurant cuisine (not misleading restaurant names like
+          // "Biryani Express 31" whose cuisine is Desserts with zero Biryani dishes).
+          const cuisineHit = r.cuisine.toLowerCase().includes(queryNorm);
           const dishHit = d.name.toLowerCase().includes(queryNorm);
-          if (!restHit && !dishHit) return false;
+          if (!cuisineHit && !dishHit) return false;
         }
         return true;
       });
