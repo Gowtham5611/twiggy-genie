@@ -48,6 +48,7 @@ body {
 body {
   background-color: var(--paper);
   color: var(--ink);
+  font-size: 16px;
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
@@ -373,6 +374,33 @@ body {
 
 .lkb-window-scooter {
   animation: lkbWindowScooter 4.2s linear infinite;
+}
+
+@keyframes lkBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+
+@keyframes kpAvatarWave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  55% { transform: rotate(10deg); }
+  80% { transform: rotate(-4deg); }
+}
+
+.lk-blink {
+  animation: lkBlink 4.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kp-avatar-wave {
+  animation: kpAvatarWave 2.6s ease-in-out infinite;
+  transform-origin: 50% 85%;
+}
+
+.kp-diner-join {
+  animation: lkDropIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes lkDriftA {

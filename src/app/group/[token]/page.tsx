@@ -118,6 +118,38 @@ export default function GuestGroupPage() {
           </div>
         ) : (
           <>
+            {/* Live Diners Joining Strip (original SVG avatars appear as friends add dishes) */}
+            <section
+              aria-label="Diners on this shared ticket"
+              className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-ticket text-xs font-bold uppercase tracking-wider text-[var(--leaf)]">
+                  Table diners ({new Set(group.items.map((i) => i.guest_name)).size || 0})
+                </p>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Each friend&apos;s allergies are checked on their own dishes
+                </p>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {[...new Set(group.items.map((i) => i.guest_name))].length === 0 ? (
+                  <p className="text-sm text-[var(--ink-muted)]">
+                    No diners yet — add your name and pick a dish below to pull up a chair.
+                  </p>
+                ) : (
+                  [...new Set(group.items.map((i) => i.guest_name))].map((name, idx) => (
+                    <div key={name} className="kp-diner-join flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--paper)] py-1 pl-1 pr-3">
+                      <svg viewBox="0 0 36 36" className="h-8 w-8 shrink-0" aria-hidden="true">
+                        <circle cx="18" cy="18" r="18" fill={idx % 3 === 0 ? '#f7e3bd' : idx % 3 === 1 ? '#e2efe7' : '#fae1df'} />
+                        <circle cx="18" cy="14" r="6" fill="#f3c59f" stroke="#1b1917" strokeWidth="1.4" />
+                        <path d="M8 30 C8 22 28 22 28 30 Z" fill={idx % 2 === 0 ? '#1e5e39' : '#b8291e'} stroke="#1b1917" strokeWidth="1.4" />
+                      </svg>
+                      <span className="text-sm font-semibold">{name}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>

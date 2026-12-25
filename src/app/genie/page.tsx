@@ -706,19 +706,19 @@ export default function GeniePage() {
             </button>
           )}
           <main
-            className={`relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-3 transition-opacity duration-300 sm:px-5 lg:py-4 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_290px] xl:grid-cols-[minmax(440px,36%)_minmax(0,1fr)_300px] ${
+            className={`relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-3 transition-opacity duration-300 sm:px-5 lg:h-[calc(100dvh-60px)] lg:overflow-hidden lg:py-4 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_310px] xl:grid-cols-[minmax(430px,35%)_minmax(0,1fr)_320px] ${
               peekKitchen ? 'pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100' : 'opacity-100'
             }`}
           >
             {/* Open left viewing window so chef, window, stove & action stay visible beside panels on laptop */}
             <div className="pointer-events-none hidden lg:block" aria-hidden="true" />
-            {/* Center: Frosted Streaming Genie Chat */}
-            <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/82 shadow-lg backdrop-blur-md">
+            {/* Center: Frosted Streaming Genie Chat (only messages scroll on laptop; input stays pinned) */}
+            <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/82 shadow-lg backdrop-blur-md lg:min-h-0 lg:h-full">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
                 <div>
-                  <h1 className="font-display text-lg font-bold">Genie Order Desk</h1>
-                  <p className="font-ticket text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                    Connected via /mcp · Approval enforced in code
+                  <h1 className="font-display text-xl font-bold">Genie Order Desk</h1>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Safety checked before every order · You approve first
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -733,7 +733,7 @@ export default function GeniePage() {
                     type="button"
                     aria-expanded={historyOpen}
                     onClick={() => setHistoryOpen((v) => !v)}
-                    className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)]"
+                    className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)] lg:hidden"
                   >
                     Tickets ({conversations.length})
                   </button>
@@ -863,7 +863,7 @@ export default function GeniePage() {
               </div>
             )}
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               {judgeMode && (
                 <div className="ticket-stamp rounded-lg border-2 border-[var(--chilli)]/50 bg-[var(--chilli)]/5 p-3 font-ticket text-xs">
                   <p className="font-bold uppercase tracking-widest text-[var(--chilli)]">
@@ -978,7 +978,6 @@ export default function GeniePage() {
                                   }`}
                                 />
                                 <span className="font-medium">{t.label}</span>
-                                <span className="text-[var(--ink-muted)]">({t.tool})</span>
                               </span>
                               <span className="text-[var(--ink-muted)]">
                                 {t.duration_ms}ms {open ? '▲' : '▼'}
@@ -1024,7 +1023,7 @@ export default function GeniePage() {
                         />
                       )}
                       <div
-                        className={`min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                        className={`min-w-0 break-words rounded-xl px-4 py-3 text-base leading-relaxed ${
                           m.role === 'user'
                             ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
                             : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
@@ -1197,8 +1196,8 @@ export default function GeniePage() {
                     setVoiceTranscript(null);
                   }}
                   disabled={sending}
-                  placeholder="Ask Genie (or tap Voice) to find food, swap items, or preview your order…"
-                  className="flex-1 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm focus:border-[var(--ink)] focus:outline-none disabled:opacity-60"
+                  placeholder="Ask Genie to find food, swap items, or preview your order…"
+                  className="flex-1 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-base focus:border-[var(--ink)] focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="submit"
@@ -1211,8 +1210,8 @@ export default function GeniePage() {
             </div>
           </section>
 
-          {/* Right: Frosted Live Kitchen Pass Cart Ticket */}
-          <aside className="flex min-w-0 flex-col gap-4">
+          {/* Right: Frosted Live Kitchen Pass Cart Ticket + Laptop Ticket History Sidebar */}
+          <aside className="flex min-h-0 min-w-0 flex-col gap-3 lg:h-full lg:overflow-y-auto">
             <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/85 p-4 font-ticket text-sm shadow-lg backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-dashed border-[var(--border)] pb-2">
                 <span className="text-xs font-bold uppercase tracking-widest">
@@ -1351,8 +1350,8 @@ export default function GeniePage() {
 
               {placedOrder && (
                 <div className="mt-4 rounded-md border border-[var(--leaf)] bg-[var(--leaf)]/10 p-3 text-xs">
-                  <p className="font-bold uppercase text-[var(--leaf)]">
-                    ✓ STAMPED · {placedOrder.status}
+                  <p className="font-bold text-[var(--leaf)]">
+                    ✓ Stamped · {placedOrder.status.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}
                   </p>
                   <p className="mt-1 font-medium">{placedOrder.restaurant_name}</p>
                   <p className="text-[var(--ink-muted)]">
@@ -1366,10 +1365,51 @@ export default function GeniePage() {
             </div>
 
             {liveTools.length > 0 && (
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/82 p-3 font-ticket text-[11px] text-[var(--ink-muted)] backdrop-blur-md">
-                Last turn: {liveTools.length} MCP tool call{liveTools.length === 1 ? '' : 's'}
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/82 px-3 py-2 font-ticket text-xs text-[var(--ink-muted)] backdrop-blur-md">
+                Checked {liveTools.length} safety &amp; menu step{liveTools.length === 1 ? '' : 's'}
               </div>
             )}
+
+            {/* Ticket History Side List (Laptop only; phone uses header drawer) */}
+            <div className="hidden min-h-0 flex-col rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/85 p-3 font-ticket text-xs shadow-sm backdrop-blur-md lg:flex">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                <span className="font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  Saved Tickets ({conversations.length})
+                </span>
+              </div>
+              {conversations.length === 0 ? (
+                <p className="py-2 text-[var(--ink-muted)]">No saved tickets yet.</p>
+              ) : (
+                <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto">
+                  {conversations.map((c) => (
+                    <li
+                      key={c.id}
+                      className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 ${
+                        c.id === conversationId
+                          ? 'border-[var(--leaf)] bg-[var(--leaf)]/12'
+                          : 'border-[var(--border)] bg-[var(--paper)]/70'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void loadConversation(c.id)}
+                        className="min-w-0 flex-1 truncate text-left font-medium hover:underline"
+                      >
+                        {c.title}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${c.title}`}
+                        onClick={() => void handleDeleteConversation(c.id)}
+                        className="shrink-0 text-[10px] text-[var(--chilli)] hover:underline"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </aside>
 
           {/* Mobile floating Ticket / Cart bottom sheet button */}
