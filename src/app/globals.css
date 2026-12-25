@@ -251,10 +251,128 @@ body {
   contain: layout paint;
 }
 
+.lk-scene-bg {
+  --lk-wall-top: #f7eedc;
+  --lk-wall: #efe1c6;
+  --lk-tile: #fbf6eb;
+  --lk-mortar: #dfd2ba;
+  --lk-sky-top: #bfe0f8;
+  --lk-sky-bot: #fae9cc;
+  --lk-city-far: #adc2d4;
+  --lk-city-near: #869eb4;
+  --lk-counter-hi: #e2be93;
+  --lk-counter: #cba06e;
+  --lk-counter-front: #b58958;
+  --lk-cab: #e4d4b9;
+  --lk-shelf-hi: #c89763;
+  --lk-shelf: #9f7041;
+  --lk-trim: #4e3b2b;
+  --lk-steam: #6f665a;
+  --lk-glow: #ffbf47;
+  --lk-glow-op: 0.16;
+  --lk-flame-op: 0.52;
+}
+
+.lk-scene-bg .lkb-night-only {
+  display: none;
+}
+
+:root[data-theme="dark"] .lk-scene-bg {
+  --lk-wall-top: #1c1614;
+  --lk-wall: #241c19;
+  --lk-tile: #2c2420;
+  --lk-mortar: #171210;
+  --lk-sky-top: #0c1328;
+  --lk-sky-bot: #1f2848;
+  --lk-city-far: #151b32;
+  --lk-city-near: #0e1324;
+  --lk-counter-hi: #564133;
+  --lk-counter: #423127;
+  --lk-counter-front: #2f231c;
+  --lk-cab: #1d1715;
+  --lk-shelf-hi: #664935;
+  --lk-shelf: #473223;
+  --lk-trim: #120d0b;
+  --lk-steam: #d4cab9;
+  --lk-glow: #ff8e36;
+  --lk-glow-op: 0.34;
+  --lk-flame-op: 0.96;
+}
+
+:root[data-theme="dark"] .lk-scene-bg .lkb-day-only {
+  display: none;
+}
+
+:root[data-theme="dark"] .lk-scene-bg .lkb-night-only {
+  display: inline;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lk-scene-bg {
+    --lk-wall-top: #1c1614;
+    --lk-wall: #241c19;
+    --lk-tile: #2c2420;
+    --lk-mortar: #171210;
+    --lk-sky-top: #0c1328;
+    --lk-sky-bot: #1f2848;
+    --lk-city-far: #151b32;
+    --lk-city-near: #0e1324;
+    --lk-counter-hi: #564133;
+    --lk-counter: #423127;
+    --lk-counter-front: #2f231c;
+    --lk-cab: #1d1715;
+    --lk-shelf-hi: #664935;
+    --lk-shelf: #473223;
+    --lk-trim: #120d0b;
+    --lk-steam: #d4cab9;
+    --lk-glow: #ff8e36;
+    --lk-glow-op: 0.34;
+    --lk-flame-op: 0.96;
+  }
+
+  :root:not([data-theme="light"]) .lk-scene-bg .lkb-day-only {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .lk-scene-bg .lkb-night-only {
+    display: inline;
+  }
+}
+
 .lk-root[data-paused="true"] *,
 .lk-root[data-paused="true"] *::before,
 .lk-root[data-paused="true"] *::after {
   animation-play-state: paused !important;
+}
+
+@keyframes lkbFlameIdle {
+  0%, 100% { transform: scaleY(0.88) scaleX(0.96); opacity: 0.72; }
+  50% { transform: scaleY(1.06) scaleX(1.04); opacity: 0.96; }
+}
+
+@keyframes lkbFlameHigh {
+  0%, 100% { transform: scaleY(1.15) scaleX(1.05); opacity: 0.95; }
+  50% { transform: scaleY(1.5) scaleX(1.12); opacity: 1; }
+}
+
+@keyframes lkbWindowScooter {
+  0% { transform: translate(78px, 316px); opacity: 0.95; }
+  55% { transform: translate(286px, 316px); opacity: 1; }
+  85% { transform: translate(405px, 316px); opacity: 0; }
+  86% { transform: translate(-90px, 316px); opacity: 0; }
+  100% { transform: translate(78px, 316px); opacity: 0.95; }
+}
+
+.lkb-flame-idle {
+  animation: lkbFlameIdle 1.2s ease-in-out infinite;
+}
+
+.lkb-flame-high {
+  animation: lkbFlameHigh 0.42s ease-in-out infinite;
+}
+
+.lkb-window-scooter {
+  animation: lkbWindowScooter 4.2s linear infinite;
 }
 
 @keyframes lkDriftA {

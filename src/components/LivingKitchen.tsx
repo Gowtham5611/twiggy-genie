@@ -19,158 +19,442 @@ export const KITCHEN_SCENE_META: Record<
 > = {
   idle: {
     title: 'Kitchen Pass Ready',
-    caption: 'Pots steam gently and fresh ingredients drift while awaiting your order.',
+    caption: 'Pots steam gently on the stove while the chef waits for your ticket.',
     badge: 'IDLE',
   },
   searching: {
-    title: 'Scanning Recipe Cards',
+    title: 'Reading Recipe Cards',
     caption: 'Chef flips through open restaurant menus for matching dishes.',
     badge: 'SEARCHING',
   },
   safety_check: {
     title: 'Safety Inspection',
-    caption: 'Chef inspects tags and pushes blocked allergens into the labelled bin.',
+    caption: 'Chef inspects ingredients and bins any blocked allergen.',
     badge: 'SAFETY CHECK',
   },
   added_to_cart: {
-    title: 'Plated on Ticket Tray',
-    caption: 'Safe dish dropped onto your tray — server recalculated totals.',
+    title: 'Dish on Tray',
+    caption: 'Safe dish plated onto your tray — server updated your ticket.',
     badge: 'IN CART',
   },
   preview: {
     title: 'Ticket on the Rail',
-    caption: 'Preview clipped on the rail with single-use confirmation ready for your stamp.',
+    caption: 'Preview clipped on the brass rail, awaiting your stamp.',
     badge: 'PREVIEW',
   },
   approved_placed: {
     title: 'Order Up!',
-    caption: 'Chef rings the service bell — your approved order is stamped into the kitchen.',
+    caption: 'Chef rings the service bell — approved order stamped to the kitchen.',
     badge: 'PLACED',
   },
   preparing: {
-    title: 'On the Flame',
-    caption: 'Chopping herbs and tossing the wok fresh for your kitchen ticket.',
+    title: 'Tossing the Wok',
+    caption: 'Flames glow high while the chef tosses your dish fresh.',
     badge: 'PREPARING',
   },
   out_for_delivery: {
-    title: 'En Route Across Town',
-    caption: 'Scooter glides past city rooftops on the way to your address.',
+    title: 'Scooter Passing By',
+    caption: 'Courier speeds past the kitchen window toward your address.',
     badge: 'OUT FOR DELIVERY',
   },
   delivered: {
     title: 'Served Hot',
-    caption: 'Silver cloche lifts on your completed demo order.',
+    caption: 'Silver cloche lifts off your steaming delivered dish.',
     badge: 'DELIVERED',
   },
 };
 
-function SceneArt({ state }: { state: KitchenSceneState }) {
+function FullKitchenSvg({ state }: { state: KitchenSceneState }) {
+  const highFlame = state === 'preparing' || state === 'approved_placed';
   return (
     <svg
-      viewBox="0 0 360 120"
-      className="h-24 w-full max-w-[440px] sm:h-28"
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMinYMid slice"
+      className="h-full w-full"
       role="img"
       aria-label={KITCHEN_SCENE_META[state].caption}
       fill="none"
     >
       <defs>
-        <linearGradient id="lkCounter" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--paper-elevated)" />
-          <stop offset="100%" stopColor="var(--border)" stopOpacity="0.55" />
+        {/* Warm Ceramic Tile Pattern */}
+        <pattern id="lkbTile" width="72" height="36" patternUnits="userSpaceOnUse">
+          <rect width="72" height="36" fill="var(--lk-tile)" stroke="var(--lk-mortar)" strokeWidth="2" />
+          <line x1="0" y1="18" x2="72" y2="18" stroke="var(--lk-mortar)" strokeWidth="2" />
+          <line x1="36" y1="0" x2="36" y2="18" stroke="var(--lk-mortar)" strokeWidth="2" />
+          <rect x="2" y="2" width="32" height="14" rx="1" fill="#ffffff" opacity="0.06" />
+          <rect x="38" y="20" width="32" height="14" rx="1" fill="#ffffff" opacity="0.05" />
+        </pattern>
+
+        <linearGradient id="lkbWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-wall-top)" />
+          <stop offset="100%" stopColor="var(--lk-wall)" />
         </linearGradient>
-        <linearGradient id="lkPot" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--ink)" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="var(--ink-muted)" />
+        <linearGradient id="lkbSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-sky-top)" />
+          <stop offset="100%" stopColor="var(--lk-sky-bot)" />
         </linearGradient>
-        <linearGradient id="lkGold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#f5c66b" />
-          <stop offset="100%" stopColor="var(--turmeric)" />
+        <linearGradient id="lkbCounterTop" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-counter-hi)" />
+          <stop offset="100%" stopColor="var(--lk-counter)" />
         </linearGradient>
-        <linearGradient id="lkSteel" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#d8d1c7" />
-          <stop offset="50%" stopColor="#fffaf0" />
-          <stop offset="100%" stopColor="#b8afa4" />
+        <linearGradient id="lkbCounterFront" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-counter-front)" />
+          <stop offset="100%" stopColor="var(--lk-cab)" />
         </linearGradient>
+        <linearGradient id="lkbLampCone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-glow)" stopOpacity="var(--lk-glow-op)" />
+          <stop offset="100%" stopColor="var(--lk-glow)" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id="lkbStoveGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ff8822" stopOpacity="var(--lk-flame-op)" />
+          <stop offset="55%" stopColor="#ff5511" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#ff5511" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="lkbSteel" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#b8b0a5" />
+          <stop offset="45%" stopColor="#fffaf0" />
+          <stop offset="100%" stopColor="#9d9589" />
+        </linearGradient>
+        <linearGradient id="lkbBrass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f8cf76" />
+          <stop offset="55%" stopColor="#c98521" />
+          <stop offset="100%" stopColor="#8d5910" />
+        </linearGradient>
+        <linearGradient id="lkbCopper" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#8f3f24" />
+          <stop offset="45%" stopColor="#e27a4d" />
+          <stop offset="100%" stopColor="#772f19" />
+        </linearGradient>
+        <linearGradient id="lkbShelf" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--lk-shelf-hi)" />
+          <stop offset="100%" stopColor="var(--lk-shelf)" />
+        </linearGradient>
+        <clipPath id="lkbWindowClip">
+          <rect x="64" y="138" width="330" height="236" rx="16" />
+        </clipPath>
       </defs>
 
-      {/* Soft counter shelf shared across states */}
-      <rect x="8" y="92" width="344" height="18" rx="6" fill="url(#lkCounter)" stroke="var(--border)" strokeWidth="1.5" />
+      {/* ── Upper Plaster Wall & Tiled Backsplash ── */}
+      <rect x="0" y="0" width="1440" height="900" fill="url(#lkbWall)" />
+      <rect x="0" y="340" width="1440" height="240" fill="url(#lkbTile)" />
+      {/* Subtle 3D shelf molding divider */}
+      <rect x="0" y="336" width="1440" height="9" fill="var(--lk-shelf)" opacity="0.7" />
+      <rect x="0" y="345" width="1440" height="4" fill="#000000" opacity="0.08" />
 
-      {state === 'idle' && (
-        <g>
-          {/* Floating doodle ingredients */}
-          <g className="lk-drift-a">
-            <path d="M54 34 C50 48 38 56 26 58 C30 48 36 38 46 32 Z" fill="var(--chilli)" stroke="var(--ink)" strokeWidth="1.5" />
-            <path d="M50 31 C54 25 59 26 61 29" stroke="var(--leaf)" strokeWidth="2.4" strokeLinecap="round" />
+      {/* ── Warm Overhead Pendant Lamps & Light Cones ── */}
+      <g>
+        <polygon points="225,70 40,560 410,560" fill="url(#lkbLampCone)" />
+        <line x1="225" y1="0" x2="225" y2="56" stroke="var(--lk-trim)" strokeWidth="3" />
+        <path d="M188 78 Q225 46 262 78 Z" fill="var(--lk-trim)" />
+        <ellipse cx="225" cy="79" rx="34" ry="7" fill="var(--lk-glow)" opacity="0.78" />
+      </g>
+      <g>
+        <polygon points="1220,76 1050,560 1390,560" fill="url(#lkbLampCone)" opacity="0.85" />
+        <line x1="1220" y1="0" x2="1220" y2="62" stroke="var(--lk-trim)" strokeWidth="3" />
+        <path d="M1186 84 Q1220 52 1254 84 Z" fill="var(--lk-trim)" />
+        <ellipse cx="1220" cy="85" rx="31" ry="6" fill="var(--lk-glow)" opacity="0.7" />
+      </g>
+
+      {/* ── Kitchen Window (Left Stage) with City Skyline & Scooter ── */}
+      <g>
+        {/* Outer wooden window casing */}
+        <rect x="52" y="126" width="354" height="260" rx="22" fill="var(--lk-shelf)" stroke="var(--lk-trim)" strokeWidth="2.5" />
+        {/* Sky backdrop */}
+        <g clipPath="url(#lkbWindowClip)">
+          <rect x="64" y="138" width="330" height="236" fill="url(#lkbSky)" />
+          {/* Day sun / Night moon & stars */}
+          <g className="lkb-day-only">
+            <circle cx="332" cy="184" r="24" fill="#ffe18c" opacity="0.9" />
+            <g fill="#ffffff" opacity="0.75" className="lk-drift-a">
+              <ellipse cx="150" cy="185" rx="28" ry="11" />
+              <ellipse cx="174" cy="180" rx="19" ry="9" />
+              <ellipse cx="270" cy="206" rx="22" ry="8" />
+            </g>
           </g>
-          <g className="lk-drift-b">
-            <circle cx="305" cy="34" r="9" fill="var(--chilli)" opacity="0.85" stroke="var(--ink)" strokeWidth="1.5" />
-            <path d="M305 24 L305 20" stroke="var(--leaf)" strokeWidth="2.2" strokeLinecap="round" />
+          <g className="lkb-night-only">
+            <circle cx="330" cy="186" r="20" fill="#fde9a8" />
+            <circle cx="340" cy="180" r="17" fill="var(--lk-sky-top)" />
+            <circle cx="110" cy="168" r="2" fill="#fff8d6" opacity="0.85" />
+            <circle cx="164" cy="190" r="1.5" fill="#fff8d6" opacity="0.7" />
+            <circle cx="220" cy="162" r="2" fill="#fff8d6" opacity="0.8" />
+            <circle cx="278" cy="180" r="1.5" fill="#fff8d6" opacity="0.65" />
+            <circle cx="136" cy="214" r="1.4" fill="#fff8d6" opacity="0.6" />
           </g>
-          <circle className="lk-drift-a" cx="256" cy="28" r="5" fill="var(--leaf)" />
-          {/* Two simmering pots with steam */}
-          <g transform="translate(104, 48)">
-            <path className="lk-steam" d="M22 -2 Q26 -12 22 -22" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
-            <path className="lk-steam lk-delay-1" d="M36 -4 Q40 -14 36 -24" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
-            <rect x="4" y="10" width="54" height="34" rx="8" fill="url(#lkPot)" />
-            <rect x="0" y="6" width="62" height="8" rx="4" fill="var(--border)" stroke="var(--ink)" strokeWidth="1.4" />
-            <path d="M-4 18 L4 18 M58 18 L66 18" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" />
+
+          {/* Layered City Skyline */}
+          <g fill="var(--lk-city-far)">
+            <rect x="62" y="276" width="46" height="100" />
+            <rect x="112" y="246" width="54" height="130" />
+            <rect x="174" y="268" width="42" height="108" />
+            <rect x="224" y="232" width="60" height="144" />
+            <rect x="292" y="256" width="46" height="120" />
+            <rect x="344" y="240" width="52" height="136" />
           </g>
-          <g transform="translate(198, 56)">
-            <path className="lk-steam lk-delay-1" d="M24 -2 Q20 -12 24 -20" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
-            <rect x="2" y="8" width="46" height="28" rx="7" fill="var(--chilli)" opacity="0.9" stroke="var(--ink)" strokeWidth="1.5" />
-            <rect x="12" y="2" width="26" height="7" rx="3" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.2" />
+          <g fill="var(--lk-city-near)">
+            <rect x="60" y="314" width="58" height="62" />
+            <rect x="130" y="294" width="48" height="82" />
+            <rect x="190" y="310" width="64" height="66" />
+            <rect x="266" y="298" width="56" height="78" />
+            <rect x="330" y="308" width="68" height="68" />
           </g>
+          {/* Warm lit apartment windows in dark mode */}
+          <g className="lkb-night-only" fill="#ffce6b" opacity="0.82">
+            <rect x="124" y="260" width="7" height="9" rx="1" />
+            <rect x="142" y="276" width="7" height="9" rx="1" />
+            <rect x="236" y="248" width="8" height="10" rx="1" />
+            <rect x="256" y="264" width="8" height="10" rx="1" />
+            <rect x="246" y="286" width="8" height="10" rx="1" />
+            <rect x="358" y="258" width="7" height="9" rx="1" />
+            <rect x="306" y="270" width="6" height="8" rx="1" />
+            <rect x="144" y="312" width="6" height="8" rx="1" />
+            <rect x="282" y="316" width="7" height="8" rx="1" />
+          </g>
+          {/* Street strip along bottom of window */}
+          <rect x="60" y="352" width="340" height="24" fill="var(--lk-trim)" opacity="0.45" />
+
+          {/* Delivery Scooter passing the window in out_for_delivery! */}
+          {state === 'out_for_delivery' && (
+            <g className="lkb-window-scooter">
+              {/* Headlight beam (glows brightly at night) */}
+              <polygon points="88,28 164,12 164,46" fill="#ffe18c" opacity="0.38" />
+              {/* Delivery box */}
+              <rect x="16" y="4" width="26" height="22" rx="4" fill="#b8291e" stroke="#1b1917" strokeWidth="2" />
+              {/* Rider */}
+              <circle cx="52" cy="0" r="8" fill="#f2b959" stroke="#1b1917" strokeWidth="1.8" />
+              <path d="M46 8 L58 8 L62 24 L44 24 Z" fill="#1e5e39" stroke="#1b1917" strokeWidth="1.8" />
+              {/* Scooter frame */}
+              <path d="M30 28 L76 28 L86 14 L74 6" stroke="#1b1917" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M26 32 L74 32 L82 22" stroke="#f2b959" strokeWidth="5.5" strokeLinecap="round" />
+              <circle cx="32" cy="36" r="8.5" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.8" />
+              <circle cx="76" cy="36" r="8.5" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.8" />
+            </g>
+          )}
         </g>
-      )}
+        {/* Window mullions */}
+        <line x1="229" y1="138" x2="229" y2="374" stroke="var(--lk-shelf)" strokeWidth="7" />
+        <line x1="64" y1="262" x2="394" y2="262" stroke="var(--lk-shelf)" strokeWidth="6" />
+        {/* Beveled window sill */}
+        <rect x="44" y="376" width="370" height="16" rx="5" fill="url(#lkbShelf)" stroke="var(--lk-trim)" strokeWidth="2" />
+      </g>
 
-      {state === 'searching' && (
+      {/* ── Upper Wooden Shelves with Spice Jars, Oil Bottle & Herb Plants ── */}
+      {/* Center-right shelf (visible behind frosted chat) */}
+      <g>
+        <rect x="466" y="218" width="270" height="14" rx="4" fill="url(#lkbShelf)" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <rect x="492" y="232" width="12" height="16" rx="2" fill="var(--lk-trim)" opacity="0.65" />
+        <rect x="698" y="232" width="12" height="16" rx="2" fill="var(--lk-trim)" opacity="0.65" />
+        {/* Spice Jars */}
         <g>
-          {/* Flipping recipe cards */}
-          <g className="lk-card-flip" style={{ transformOrigin: '132px 58px' }}>
-            <rect x="102" y="24" width="60" height="68" rx="6" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="1.6" />
-            <rect x="110" y="34" width="44" height="6" rx="2" fill="var(--turmeric)" />
-            <rect x="110" y="46" width="38" height="4" rx="2" fill="var(--border)" />
-            <rect x="110" y="55" width="32" height="4" rx="2" fill="var(--border)" />
-            <rect x="110" y="64" width="26" height="4" rx="2" fill="var(--leaf)" opacity="0.7" />
+          <rect x="494" y="176" width="28" height="42" rx="6" fill="#e6a93c" opacity="0.9" stroke="var(--lk-trim)" strokeWidth="1.8" />
+          <rect x="497" y="168" width="22" height="9" rx="3" fill="var(--lk-shelf)" stroke="var(--lk-trim)" strokeWidth="1.5" />
+          <rect x="532" y="182" width="26" height="36" rx="6" fill="#c94335" opacity="0.88" stroke="var(--lk-trim)" strokeWidth="1.8" />
+          <rect x="535" y="174" width="20" height="9" rx="3" fill="var(--lk-shelf)" stroke="var(--lk-trim)" strokeWidth="1.5" />
+          <rect x="568" y="174" width="28" height="44" rx="6" fill="#3a7a52" opacity="0.88" stroke="var(--lk-trim)" strokeWidth="1.8" />
+          <rect x="571" y="166" width="22" height="9" rx="3" fill="var(--lk-shelf)" stroke="var(--lk-trim)" strokeWidth="1.5" />
+        </g>
+        {/* Tall olive oil bottle */}
+        <path d="M620 218 L620 176 L628 164 L628 148 L638 148 L638 164 L646 176 L646 218 Z" fill="#89a84a" opacity="0.82" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        {/* Small ceramic bowl + herb */}
+        <path d="M674 202 L714 202 L708 218 L680 218 Z" fill="#c96b45" stroke="var(--lk-trim)" strokeWidth="1.6" />
+        <path d="M694 202 C682 186 676 176 688 172 C696 176 696 188 694 202 Z" fill="#2d7a4c" />
+        <path d="M694 202 C704 184 714 178 708 168 C698 172 694 186 694 202 Z" fill="#4aa06a" />
+      </g>
+
+      {/* Right shelf */}
+      <g>
+        <rect x="1080" y="218" width="300" height="14" rx="4" fill="url(#lkbShelf)" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <rect x="1116" y="232" width="12" height="16" rx="2" fill="var(--lk-trim)" opacity="0.65" />
+        <rect x="1332" y="232" width="12" height="16" rx="2" fill="var(--lk-trim)" opacity="0.65" />
+        {/* Jars */}
+        <rect x="1112" y="172" width="30" height="46" rx="6" fill="#d98d29" opacity="0.9" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <rect x="1116" y="164" width="22" height="9" rx="3" fill="var(--lk-shelf)" stroke="var(--lk-trim)" strokeWidth="1.5" />
+        <rect x="1152" y="180" width="26" height="38" rx="6" fill="#fffaf0" opacity="0.85" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <rect x="1155" y="172" width="20" height="9" rx="3" fill="#b8291e" stroke="var(--lk-trim)" strokeWidth="1.4" />
+        {/* Stacked bowls */}
+        <path d="M1210 202 C1210 218 1258 218 1258 202 Z" fill="#fffaf0" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <path d="M1216 190 C1216 202 1252 202 1252 190 Z" fill="#e29d47" stroke="var(--lk-trim)" strokeWidth="1.6" />
+        {/* Potted plant */}
+        <path d="M1298 192 L1344 192 L1336 218 L1306 218 Z" fill="#b95838" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        <path d="M1321 192 C1304 172 1300 156 1314 150 C1324 158 1323 176 1321 192 Z" fill="#2d7a4c" />
+        <path d="M1321 192 C1336 170 1344 158 1334 146 C1324 154 1321 174 1321 192 Z" fill="#469e66" />
+      </g>
+
+      {/* ── Hanging Utensil Rack & Brass Order Rail ── */}
+      <g>
+        <rect x="52" y="424" width="388" height="9" rx="4.5" fill="url(#lkbBrass)" stroke="var(--lk-trim)" strokeWidth="1.6" />
+        <circle cx="60" cy="428.5" r="6" fill="var(--lk-trim)" />
+        <circle cx="432" cy="428.5" r="6" fill="var(--lk-trim)" />
+        {/* Hanging ladle */}
+        <g transform="translate(88, 433)">
+          <line x1="8" y1="0" x2="8" y2="54" stroke="var(--lk-trim)" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M0 54 C0 68 18 68 18 54 Z" fill="url(#lkbSteel)" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        </g>
+        {/* Hanging spatula */}
+        <g transform="translate(128, 433)">
+          <line x1="10" y1="0" x2="10" y2="48" stroke="var(--lk-trim)" strokeWidth="3.5" strokeLinecap="round" />
+          <rect x="1" y="48" width="18" height="24" rx="3" fill="url(#lkbSteel)" stroke="var(--lk-trim)" strokeWidth="1.8" />
+          <line x1="6" y1="54" x2="6" y2="66" stroke="var(--lk-trim)" strokeWidth="1.6" />
+          <line x1="14" y1="54" x2="14" y2="66" stroke="var(--lk-trim)" strokeWidth="1.6" />
+        </g>
+        {/* Hanging whisk */}
+        <g transform="translate(382, 433)">
+          <line x1="10" y1="0" x2="10" y2="34" stroke="var(--lk-trim)" strokeWidth="4" strokeLinecap="round" />
+          <ellipse cx="10" cy="52" rx="10" ry="18" fill="none" stroke="var(--lk-trim)" strokeWidth="2" />
+          <ellipse cx="10" cy="52" rx="4.5" ry="18" fill="none" stroke="var(--lk-trim)" strokeWidth="1.6" />
+        </g>
+
+        {/* Preview Ticket Clipped onto the Brass Order Rail! */}
+        {state === 'preview' && (
+          <g transform="translate(262, 424)">
+            <g className="lk-ticket-clip" style={{ transformOrigin: '48px 4px' }}>
+              <rect x="4" y="10" width="90" height="84" rx="4" fill="#fffaf0" stroke="#1b1917" strokeWidth="2" strokeDasharray="5 3" />
+              <rect x="34" y="-4" width="28" height="16" rx="4" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="1.8" />
+              <rect x="18" y="28" width="62" height="7" rx="2" fill="#1b1917" opacity="0.88" />
+              <rect x="18" y="42" width="44" height="5" rx="2" fill="#1e5e39" />
+              <rect x="18" y="54" width="56" height="5" rx="2" fill="#d8cebe" />
+              <rect x="18" y="68" width="40" height="8" rx="2" fill="#c98521" />
+              <text x="49" y="88" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#b8291e">
+                READY
+              </text>
+            </g>
           </g>
-          <g className="lk-card-flip lk-delay-1" style={{ transformOrigin: '188px 58px' }}>
-            <rect x="158" y="20" width="60" height="72" rx="6" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="1.6" />
-            <rect x="166" y="30" width="44" height="6" rx="2" fill="var(--chilli)" />
-            <rect x="166" y="42" width="40" height="4" rx="2" fill="var(--border)" />
-            <rect x="166" y="51" width="30" height="4" rx="2" fill="var(--border)" />
-            <circle cx="176" cy="72" r="7" fill="var(--leaf)" opacity="0.25" stroke="var(--leaf)" strokeWidth="1.5" />
+        )}
+      </g>
+
+      {/* ── Friendly Doodle Chef (Prominently Visible in Left Stage!) ── */}
+      <g transform="translate(110, 344)">
+        <g className="lk-bob">
+          {/* Shoulders / Coat */}
+          <path d="M18 196 C20 144 46 122 86 122 C126 122 152 144 154 196 Z" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.8" />
+          {/* Red neckerchief */}
+          <path d="M62 126 L86 154 L110 126 Z" fill="#b8291e" stroke="#1b1917" strokeWidth="2" />
+          {/* Buttons */}
+          <circle cx="86" cy="166" r="3" fill="#1b1917" />
+          <circle cx="86" cy="182" r="3" fill="#1b1917" />
+          {/* Head */}
+          <circle cx="86" cy="96" r="33" fill="#f3c59f" stroke="#1b1917" strokeWidth="2.6" />
+          {/* Warm cheeks */}
+          <ellipse cx="67" cy="103" rx="6" ry="3.5" fill="#e67f6e" opacity="0.55" />
+          <ellipse cx="105" cy="103" rx="6" ry="3.5" fill="#e67f6e" opacity="0.55" />
+          {/* Eyes & Smile */}
+          <circle cx="75" cy="92" r="3.4" fill="#1b1917" />
+          <circle cx="97" cy="92" r="3.4" fill="#1b1917" />
+          <path d="M74 106 Q86 116 98 106" stroke="#1b1917" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          {/* Classic Puffy Chef Toque Hat */}
+          <path
+            d="M52 68 C34 62 34 32 58 28 C64 8 108 8 114 28 C138 32 138 62 120 68 Z"
+            fill="#fffaf0"
+            stroke="#1b1917"
+            strokeWidth="2.6"
+          />
+          <rect x="52" y="64" width="68" height="14" rx="4" fill="#efe6d5" stroke="#1b1917" strokeWidth="2.2" />
+        </g>
+
+        {/* Searching: Flipping recipe cards right beside chef */}
+        {state === 'searching' && (
+          <g transform="translate(128, 72)">
+            <g className="lk-card-flip" style={{ transformOrigin: '34px 48px' }}>
+              <rect x="0" y="6" width="68" height="84" rx="6" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.2" />
+              <rect x="10" y="18" width="48" height="7" rx="2" fill="#c98521" />
+              <rect x="10" y="32" width="40" height="5" rx="2" fill="#d8cebe" />
+              <rect x="10" y="42" width="32" height="5" rx="2" fill="#d8cebe" />
+              <circle cx="20" cy="64" r="8" fill="#1e5e39" opacity="0.25" stroke="#1e5e39" strokeWidth="2" />
+            </g>
+            <g className="lk-card-flip lk-delay-1" style={{ transformOrigin: '78px 46px' }}>
+              <rect x="44" y="0" width="68" height="88" rx="6" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.2" />
+              <rect x="54" y="12" width="48" height="7" rx="2" fill="#b8291e" />
+              <rect x="54" y="26" width="44" height="5" rx="2" fill="#d8cebe" />
+              <rect x="54" y="36" width="34" height="5" rx="2" fill="#d8cebe" />
+              <path d="M58 64 L66 72 L80 56" stroke="#1e5e39" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
           </g>
-          {/* Chef hat + lens */}
-          <g className="lk-bob" transform="translate(244, 24)">
-            <path d="M10 38 C2 36 0 22 10 18 C12 8 28 6 34 16 C44 16 48 32 38 38 Z" fill="#fffaf0" stroke="var(--ink)" strokeWidth="1.6" />
-            <rect x="10" y="38" width="28" height="10" rx="2" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="1.6" />
-            <circle cx="48" cy="54" r="10" fill="var(--turmeric)" fillOpacity="0.22" stroke="var(--ink)" strokeWidth="2.2" />
-            <path d="M55 61 L63 69" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" />
+        )}
+      </g>
+
+      {/* ── Countertop, 3D Front Apron & Lower Shaker Cabinetry ── */}
+      <g>
+        {/* Top counter plane */}
+        <polygon points="0,540 1440,540 1440,602 0,602" fill="url(#lkbCounterTop)" stroke="var(--lk-trim)" strokeWidth="2" />
+        {/* Bevel edge */}
+        <rect x="0" y="600" width="1440" height="16" fill="var(--lk-counter-front)" stroke="var(--lk-trim)" strokeWidth="1.8" />
+        {/* Lower cabinets */}
+        <rect x="0" y="616" width="1440" height="284" fill="url(#lkbCounterFront)" />
+        {[40, 290, 540, 790, 1040, 1270].map((x) => (
+          <g key={x}>
+            <rect x={x} y="646" width="210" height="218" rx="8" fill="var(--lk-cab)" stroke="var(--lk-trim)" strokeWidth="2.2" opacity="0.88" />
+            <rect x={x + 18} y="664" width="174" height="182" rx="4" fill="none" stroke="var(--lk-trim)" strokeWidth="1.5" opacity="0.4" />
+            <circle cx={x + 178} cy="726" r="5.5" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="1.2" />
           </g>
+        ))}
+      </g>
+
+      {/* ── Built-in Gas Stove & Glowing Burner Flames (Left Stage) ── */}
+      <g transform="translate(262, 536)">
+        <rect x="0" y="2" width="224" height="32" rx="6" fill="#2b2623" stroke="#14110f" strokeWidth="2.5" />
+        {/* Left & Right burner grates */}
+        <ellipse cx="64" cy="14" rx="42" ry="9" fill="#181513" stroke="#524b42" strokeWidth="2" />
+        <ellipse cx="162" cy="14" rx="44" ry="9" fill="#181513" stroke="#524b42" strokeWidth="2" />
+        {/* Soft glowing heat halo (brighter in dark night kitchen!) */}
+        <ellipse cx="162" cy="10" rx="76" ry="30" fill="url(#lkbStoveGlow)" />
+        <ellipse cx="64" cy="12" rx="48" ry="18" fill="url(#lkbStoveGlow)" opacity="0.55" />
+        {/* Animated dancing flames */}
+        <g className={highFlame ? 'lkb-flame-high' : 'lkb-flame-idle'} style={{ transformOrigin: '162px 14px' }}>
+          <path d="M134 14 Q140 -10 148 12 Q156 -16 164 10 Q172 -18 180 12 Q186 -8 192 14 Z" fill="#ff7b24" opacity="0.92" />
+          <path d="M144 14 Q152 -2 162 12 Q170 -6 180 14 Z" fill="#ffe17d" opacity="0.95" />
+        </g>
+        {/* Stove knobs */}
+        <circle cx="48" cy="26" r="5" fill="url(#lkbBrass)" stroke="#14110f" strokeWidth="1.2" />
+        <circle cx="88" cy="26" r="5" fill="url(#lkbBrass)" stroke="#14110f" strokeWidth="1.2" />
+        <circle cx="138" cy="26" r="5" fill="url(#lkbBrass)" stroke="#14110f" strokeWidth="1.2" />
+        <circle cx="178" cy="26" r="5" fill="url(#lkbBrass)" stroke="#14110f" strokeWidth="1.2" />
+      </g>
+
+      {/* ── Idle / Simmering Pot on Left Burner ── */}
+      <g transform="translate(274, 488)">
+        <path className="lk-steam" d="M36 -2 Q42 -20 36 -38" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
+        <path className="lk-steam lk-delay-1" d="M62 -6 Q56 -24 62 -44" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
+        <rect x="6" y="16" width="82" height="44" rx="10" fill="url(#lkbCopper)" stroke="#1b1917" strokeWidth="2.4" />
+        <rect x="0" y="10" width="94" height="10" rx="5" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
+        <rect x="34" y="2" width="26" height="8" rx="4" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="1.6" />
+      </g>
+
+      {/* ── Right Side Simmering Stockpot & Props (Adds Depth Behind Frosted Ticket) ── */}
+      <g transform="translate(1152, 474)">
+        <path className="lk-steam lk-delay-1" d="M48 -4 Q54 -22 48 -40" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
+        <rect x="6" y="20" width="92" height="58" rx="12" fill="#2e3136" stroke="#1b1917" strokeWidth="2.6" />
+        <rect x="0" y="12" width="104" height="12" rx="6" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
+        <rect x="36" y="2" width="32" height="10" rx="4" fill="#b8291e" stroke="#1b1917" strokeWidth="1.6" />
+      </g>
+      {/* Cutting board on far right */}
+      <g transform="translate(1278, 536)">
+        <rect x="0" y="0" width="112" height="18" rx="5" fill="#d9a15a" stroke="#1b1917" strokeWidth="2" />
+        <circle cx="34" cy="-6" r="8" fill="#c94335" stroke="#1b1917" strokeWidth="1.6" />
+        <circle cx="62" cy="-5" r="7" fill="#3a7a52" stroke="#1b1917" strokeWidth="1.6" />
+      </g>
+
+      {/* ── Active Action Stage on Right Burner / Counter (`x = 340..500`, Visible Beside Panels!) ── */}
+      {(state === 'idle' || state === 'searching' || state === 'preview' || state === 'out_for_delivery') && (
+        <g transform="translate(384, 492)">
+          <path className="lk-steam" d="M36 -2 Q42 -18 36 -34" stroke="var(--lk-steam)" strokeWidth="3" strokeLinecap="round" />
+          <path d="M4 20 C4 42 20 52 44 52 C68 52 84 42 84 20 Z" fill="#b8291e" stroke="#1b1917" strokeWidth="2.4" />
+          <rect x="0" y="14" width="92" height="9" rx="4.5" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
         </g>
       )}
 
       {state === 'safety_check' && (
-        <g>
-          {/* Safe green checkmark dish */}
-          <g transform="translate(64, 48)">
-            <ellipse cx="30" cy="36" rx="26" ry="8" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.4" />
-            <circle cx="30" cy="24" r="13" fill="var(--leaf)" opacity="0.2" stroke="var(--leaf)" strokeWidth="2" />
-            <path d="M23 24 L28 29 L38 19" stroke="var(--leaf)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-          </g>
-          {/* Blocked red allergen pushed into labelled bin */}
+        <g transform="translate(30, 480)">
+          {/* Blocked red allergen dropping into labelled bin */}
           <g className="lk-push-bin">
-            <circle cx="176" cy="40" r="11" fill="var(--chilli)" stroke="var(--ink)" strokeWidth="1.5" />
-            <path d="M172 36 L180 44 M180 36 L172 44" stroke="#fffaf0" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="28" cy="-14" r="14" fill="#b8291e" stroke="#1b1917" strokeWidth="2.2" />
+            <path d="M22 -20 L34 -8 M34 -20 L22 -8" stroke="#fffaf0" strokeWidth="3" strokeLinecap="round" />
           </g>
-          <g transform="translate(226, 40)">
-            <path d="M8 10 L56 10 L50 52 L14 52 Z" fill="var(--paper-elevated)" stroke="var(--chilli)" strokeWidth="2" />
-            <rect x="4" y="4" width="56" height="7" rx="3" fill="var(--chilli)" />
-            <text x="32" y="34" textAnchor="middle" fill="var(--chilli)" fontSize="8" fontWeight="700" fontFamily="monospace">
+          <g transform="translate(72, -10)">
+            <path d="M8 14 L82 14 L74 78 L16 78 Z" fill="#fffaf0" stroke="#b8291e" strokeWidth="2.8" />
+            <rect x="2" y="4" width="86" height="12" rx="4" fill="#b8291e" stroke="#1b1917" strokeWidth="2" />
+            <text x="45" y="44" textAnchor="middle" fill="#b8291e" fontSize="11" fontWeight="800" fontFamily="monospace">
               BLOCKED
             </text>
-            <text x="32" y="44" textAnchor="middle" fill="var(--ink-muted)" fontSize="7" fontFamily="monospace">
+            <text x="45" y="60" textAnchor="middle" fill="#524b42" fontSize="10" fontWeight="700" fontFamily="monospace">
               BIN
             </text>
           </g>
@@ -178,114 +462,55 @@ function SceneArt({ state }: { state: KitchenSceneState }) {
       )}
 
       {state === 'added_to_cart' && (
-        <g>
+        <g transform="translate(362, 486)">
           {/* Serving tray */}
-          <ellipse cx="180" cy="84" rx="84" ry="12" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.8" />
-          {/* Dropping dish bowl */}
+          <ellipse cx="64" cy="58" rx="70" ry="12" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2.4" />
           <g className="lk-drop-in">
-            <path d="M138 52 C138 72 154 78 180 78 C206 78 222 72 222 52 Z" fill="var(--turmeric)" stroke="var(--ink)" strokeWidth="1.8" />
-            <ellipse cx="180" cy="52" rx="42" ry="11" fill="#fffaf0" stroke="var(--ink)" strokeWidth="1.6" />
-            <circle cx="168" cy="50" r="4" fill="var(--leaf)" />
-            <circle cx="192" cy="53" r="4" fill="var(--chilli)" />
-            <circle cx="180" cy="48" r="3" fill="var(--turmeric)" />
-          </g>
-        </g>
-      )}
-
-      {state === 'preview' && (
-        <g>
-          {/* Brass order rail */}
-          <rect x="40" y="18" width="280" height="8" rx="4" fill="url(#lkGold)" stroke="var(--ink)" strokeWidth="1.4" />
-          {/* Clipping kitchen ticket */}
-          <g className="lk-ticket-clip" style={{ transformOrigin: '180px 22px' }}>
-            <rect x="136" y="24" width="88" height="66" rx="3" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="1.6" strokeDasharray="4 2" />
-            <rect x="168" y="15" width="24" height="12" rx="3" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.4" />
-            <rect x="148" y="38" width="64" height="6" rx="2" fill="var(--ink)" opacity="0.85" />
-            <rect x="148" y="50" width="46" height="4" rx="2" fill="var(--leaf)" />
-            <rect x="148" y="60" width="54" height="4" rx="2" fill="var(--border)" />
-            <rect x="148" y="72" width="38" height="6" rx="2" fill="var(--turmeric)" />
+            <path d="M18 24 C18 46 38 54 64 54 C90 54 110 46 110 24 Z" fill="#d9942a" stroke="#1b1917" strokeWidth="2.4" />
+            <ellipse cx="64" cy="24" rx="46" ry="12" fill="#fffaf0" stroke="#1b1917" strokeWidth="2" />
+            <circle cx="52" cy="22" r="5" fill="#1e5e39" />
+            <circle cx="76" cy="24" r="5" fill="#b8291e" />
+            <circle cx="64" cy="18" r="4" fill="#f2b959" />
           </g>
         </g>
       )}
 
       {state === 'approved_placed' && (
-        <g>
-          {/* Service bell ringing */}
-          <g className="lk-bell-ring" style={{ transformOrigin: '180px 84px' }}>
-            <path d="M132 82 C132 46 228 46 228 82 Z" fill="url(#lkGold)" stroke="var(--ink)" strokeWidth="2" />
-            <rect x="122" y="82" width="116" height="10" rx="4" fill="var(--ink)" />
-            <rect x="172" y="36" width="16" height="8" rx="3" fill="var(--chilli)" stroke="var(--ink)" strokeWidth="1.4" />
+        <g transform="translate(360, 478)">
+          <g className="lk-bell-ring" style={{ transformOrigin: '60px 66px' }}>
+            <path d="M12 60 C12 16 108 16 108 60 Z" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="2.6" />
+            <rect x="2" y="60" width="116" height="12" rx="5" fill="#1b1917" />
+            <rect x="50" y="6" width="20" height="10" rx="4" fill="#b8291e" stroke="#1b1917" strokeWidth="1.8" />
           </g>
-          {/* Sound wave arcs */}
-          <path className="lk-wave" d="M116 48 Q106 38 116 28" stroke="var(--chilli)" strokeWidth="2.4" strokeLinecap="round" />
-          <path className="lk-wave lk-delay-1" d="M244 48 Q254 38 244 28" stroke="var(--chilli)" strokeWidth="2.4" strokeLinecap="round" />
-          <path className="lk-wave lk-delay-1" d="M104 54 Q90 38 104 22" stroke="var(--turmeric)" strokeWidth="2" strokeLinecap="round" />
-          <path className="lk-wave" d="M256 54 Q270 38 256 22" stroke="var(--turmeric)" strokeWidth="2" strokeLinecap="round" />
+          <path className="lk-wave" d="M-8 28 Q-22 14 -8 0" stroke="#b8291e" strokeWidth="3.2" strokeLinecap="round" />
+          <path className="lk-wave lk-delay-1" d="M128 28 Q142 14 128 0" stroke="#b8291e" strokeWidth="3.2" strokeLinecap="round" />
         </g>
       )}
 
       {state === 'preparing' && (
-        <g>
-          {/* Chopping board & knife */}
-          <g transform="translate(56, 54)">
-            <rect x="0" y="24" width="90" height="14" rx="4" fill="var(--turmeric)" opacity="0.65" stroke="var(--ink)" strokeWidth="1.5" />
-            <circle cx="24" cy="20" r="5" fill="var(--leaf)" />
-            <circle cx="38" cy="21" r="4" fill="var(--chilli)" />
-            <g className="lk-chop" style={{ transformOrigin: '68px 20px' }}>
-              <path d="M24 10 L62 10 L56 22 L28 22 Z" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.4" />
-              <rect x="62" y="10" width="20" height="7" rx="3" fill="var(--ink)" />
-            </g>
-          </g>
-          {/* Tossing wok */}
-          <g transform="translate(184, 34)">
-            <g className="lk-wok-big" style={{ transformOrigin: '48px 34px' }}>
-              <circle cx="42" cy="14" r="4" fill="var(--chilli)" />
-              <circle cx="58" cy="8" r="3.5" fill="var(--leaf)" />
-              <circle cx="28" cy="18" r="3" fill="var(--turmeric)" />
-              <path d="M12 28 C12 48 26 56 48 56 C70 56 84 48 84 28 Z" fill="url(#lkPot)" stroke="var(--ink)" strokeWidth="1.8" />
-              <path d="M84 34 L112 22" stroke="var(--chilli)" strokeWidth="5.5" strokeLinecap="round" />
-            </g>
-          </g>
-        </g>
-      )}
-
-      {state === 'out_for_delivery' && (
-        <g>
-          {/* City skyline silhouette */}
-          <g fill="var(--border)" opacity="0.55">
-            <rect x="28" y="42" width="28" height="50" rx="2" />
-            <rect x="64" y="28" width="34" height="64" rx="2" />
-            <rect x="112" y="48" width="24" height="44" rx="2" />
-            <rect x="198" y="34" width="36" height="58" rx="2" />
-            <rect x="248" y="24" width="32" height="68" rx="2" />
-            <rect x="292" y="46" width="38" height="46" rx="2" />
-          </g>
-          {/* Riding doodle scooter */}
-          <g className="lk-scooter">
-            <rect x="118" y="46" width="26" height="22" rx="4" fill="var(--chilli)" stroke="var(--ink)" strokeWidth="1.5" />
-            <path d="M144 68 L178 68 L184 54 L172 44" stroke="var(--ink)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M130 74 L176 74 L182 64" stroke="var(--turmeric)" strokeWidth="5" strokeLinecap="round" />
-            <circle cx="136" cy="82" r="10" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="2.5" />
-            <circle cx="178" cy="82" r="10" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="2.5" />
-            <circle cx="156" cy="40" r="8" fill="var(--turmeric)" stroke="var(--ink)" strokeWidth="1.5" />
+        <g transform="translate(362, 472)">
+          <g className="lk-wok-big" style={{ transformOrigin: '60px 44px' }}>
+            <circle cx="48" cy="6" r="5.5" fill="#b8291e" />
+            <circle cx="70" cy="-2" r="5" fill="#2d7a4c" />
+            <circle cx="30" cy="12" r="4.5" fill="#f2b959" />
+            <path d="M8 26 C8 54 28 66 56 66 C84 66 104 54 104 26 Z" fill="#221f1c" stroke="#14110f" strokeWidth="2.6" />
+            <path d="M104 34 L144 16" stroke="#b8291e" strokeWidth="7.5" strokeLinecap="round" />
           </g>
         </g>
       )}
 
       {state === 'delivered' && (
-        <g>
-          {/* Served plate */}
-          <ellipse cx="180" cy="86" rx="68" ry="10" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.8" />
-          <path d="M144 82 Q180 56 216 82 Z" fill="var(--turmeric)" stroke="var(--ink)" strokeWidth="1.6" />
-          <circle cx="172" cy="74" r="3" fill="var(--leaf)" />
-          <circle cx="189" cy="75" r="3" fill="var(--chilli)" />
-          {/* Lifting silver cloche */}
+        <g transform="translate(358, 476)">
+          <ellipse cx="66" cy="66" rx="70" ry="11" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2.4" />
+          <path d="M26 62 Q66 32 106 62 Z" fill="#d9942a" stroke="#1b1917" strokeWidth="2.2" />
+          <circle cx="56" cy="52" r="4" fill="#1e5e39" />
+          <circle cx="78" cy="53" r="4" fill="#b8291e" />
           <g className="lk-cloche-lift">
-            <path d="M128 70 C128 30 232 30 232 70 Z" fill="url(#lkSteel)" stroke="var(--ink)" strokeWidth="1.8" />
-            <circle cx="180" cy="24" r="6" fill="url(#lkGold)" stroke="var(--ink)" strokeWidth="1.5" />
+            <path d="M14 54 C14 8 118 8 118 54 Z" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2.4" />
+            <circle cx="66" cy="2" r="8" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="1.8" />
           </g>
-          <path className="lk-steam" d="M168 62 Q172 52 168 44" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
-          <path className="lk-steam lk-delay-1" d="M192 62 Q196 52 192 44" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
+          <path className="lk-steam" d="M52 44 Q58 30 52 18" stroke="var(--lk-steam)" strokeWidth="3" strokeLinecap="round" />
+          <path className="lk-steam lk-delay-1" d="M80 44 Q74 30 80 18" stroke="var(--lk-steam)" strokeWidth="3" strokeLinecap="round" />
         </g>
       )}
     </svg>
@@ -294,9 +519,11 @@ function SceneArt({ state }: { state: KitchenSceneState }) {
 
 export function LivingKitchen({
   state,
-  compact = false,
+  mode = 'compact',
+  compact,
 }: {
   state: KitchenSceneState;
+  mode?: 'background' | 'compact';
   compact?: boolean;
 }) {
   const [reduced, setReduced] = useState(false);
@@ -322,22 +549,76 @@ export function LivingKitchen({
 
   const meta = KITCHEN_SCENE_META[state];
   const paused = reduced || tabHidden;
+  const resolvedMode = mode === 'background' ? 'background' : compact ? 'compact' : 'compact';
+
+  if (resolvedMode === 'background') {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          data-kitchen-state={state}
+          data-kitchen-mode="background"
+          data-paused={paused ? 'true' : 'false'}
+          className="lk-root lk-scene-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        >
+          <FullKitchenSvg state={state} />
+        </div>
+        {/* Small unobtrusive caption & Reduce animation toggle (fixed in open space on laptop, non-overlapping on mobile) */}
+        <div
+          data-kitchen-caption={state}
+          className="fixed bottom-[4.6rem] left-3 z-20 hidden max-w-[260px] flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/88 px-2.5 py-2 shadow-sm backdrop-blur-md lg:bottom-4 lg:left-4 lg:flex"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="rounded bg-[var(--leaf)]/15 px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase tracking-wider text-[var(--leaf)]">
+              ● {meta.badge}
+            </span>
+            <button
+              type="button"
+              aria-pressed={reduced}
+              onClick={toggleReduce}
+              className="rounded border border-[var(--border)] bg-[var(--paper)]/90 px-1.5 py-0.5 font-ticket text-[9px] font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+            >
+              {reduced ? 'Animate' : 'Reduce animation'}
+            </button>
+          </div>
+          <p className="text-[11px] font-semibold leading-tight text-[var(--ink)]">{meta.title}</p>
+          <p className="text-[10px] leading-snug text-[var(--ink-muted)]">{meta.caption}</p>
+        </div>
+        {/* Mobile non-overlapping bottom-of-page bar shown cleanly without blocking chat or ticket */}
+        <div className="relative z-10 mx-3 mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-2.5 py-1.5 backdrop-blur-md lg:hidden">
+          <div className="min-w-0 flex-1">
+            <span className="font-ticket text-[9px] font-bold uppercase tracking-wider text-[var(--leaf)]">
+              ● {meta.badge}
+            </span>
+            <p className="truncate text-[11px] font-semibold text-[var(--ink)]">{meta.title}</p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={reduced}
+            onClick={toggleReduce}
+            className="shrink-0 rounded border border-[var(--border)] bg-[var(--paper)]/90 px-2 py-1 font-ticket text-[10px] font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+          >
+            {reduced ? 'Animate' : 'Reduce motion'}
+          </button>
+        </div>
+      </>
+    );
+  }
 
   return (
     <section
       aria-label={`Living Kitchen scene: ${meta.title}`}
       data-kitchen-state={state}
+      data-kitchen-mode="compact"
       data-paused={paused ? 'true' : 'false'}
-      className={`lk-root ticket-stamp overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm ${
-        compact ? 'px-3 py-2' : 'px-4 py-3'
-      }`}
+      className="lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm"
     >
-      <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-        <div className="w-full min-w-0 flex-1 sm:max-w-[420px]">
-          <SceneArt state={state} />
+      <div className="flex flex-col sm:flex-row sm:items-center">
+        <div className="h-32 w-full shrink-0 overflow-hidden border-b border-[var(--border)] sm:h-36 sm:w-[320px] sm:border-b-0 sm:border-r">
+          <FullKitchenSvg state={state} />
         </div>
-        <div className="flex w-full min-w-0 flex-1 flex-col items-start justify-center gap-1 sm:pl-4">
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded bg-[var(--leaf)]/15 px-2 py-0.5 font-ticket text-[10px] font-bold uppercase tracking-wider text-[var(--leaf)]">
               ● {meta.badge}
             </span>

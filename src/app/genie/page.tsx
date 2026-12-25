@@ -208,6 +208,7 @@ export default function GeniePage() {
   const [judgeMode, setJudgeMode] = useState(false);
   const [quickMode, setQuickMode] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [peekKitchen, setPeekKitchen] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const holdTimerRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
@@ -659,16 +660,19 @@ export default function GeniePage() {
                 : 'idle';
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col">
       <Navbar />
+      <LivingKitchen state={genieKitchenState} mode="background" />
 
       {loading ? (
-        <main className="mx-auto max-w-6xl px-6 py-16 font-ticket text-sm text-[var(--ink-muted)]">
-          Loading kitchen pass…
+        <main className="relative z-10 mx-auto max-w-lg px-6 py-16 font-ticket text-sm text-[var(--ink)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-5 py-4 backdrop-blur-md">
+            Loading kitchen pass…
+          </div>
         </main>
       ) : unauth ? (
-        <main className="mx-auto max-w-lg px-6 py-20 text-center">
-          <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8">
+        <main className="relative z-10 mx-auto max-w-lg px-6 py-20 text-center">
+          <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/88 p-8 shadow-lg backdrop-blur-md">
             <h1 className="font-display text-2xl font-bold">Log in to order with Genie</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Genie connects to our remote <code>/mcp</code> server using your personal token so
@@ -691,28 +695,48 @@ export default function GeniePage() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
-          <div className="min-w-0 lg:col-span-2">
-            <LivingKitchen state={genieKitchenState} compact />
-          </div>
-          {/* Left: Streaming Genie Chat */}
-          <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-              <div>
-                <h1 className="font-display text-lg font-bold">Genie Order Desk</h1>
-                <p className="font-ticket text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                  Connected via /mcp · Approval enforced in code
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-expanded={historyOpen}
-                  onClick={() => setHistoryOpen((v) => !v)}
-                  className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)]"
-                >
-                  Tickets ({conversations.length})
-                </button>
+        <>
+          {peekKitchen && (
+            <button
+              type="button"
+              onClick={() => setPeekKitchen(false)}
+              className="fixed bottom-[4.8rem] right-3 z-30 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 py-2 font-ticket text-xs font-semibold text-[var(--paper)] shadow-lg lg:hidden"
+            >
+              Back to chat
+            </button>
+          )}
+          <main
+            className={`relative z-10 mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-3 py-3 transition-opacity duration-300 sm:px-5 lg:py-4 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_290px] xl:grid-cols-[minmax(440px,36%)_minmax(0,1fr)_300px] ${
+              peekKitchen ? 'pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100' : 'opacity-100'
+            }`}
+          >
+            {/* Open left viewing window so chef, window, stove & action stay visible beside panels on laptop */}
+            <div className="pointer-events-none hidden lg:block" aria-hidden="true" />
+            {/* Center: Frosted Streaming Genie Chat */}
+            <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/82 shadow-lg backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <div>
+                  <h1 className="font-display text-lg font-bold">Genie Order Desk</h1>
+                  <p className="font-ticket text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                    Connected via /mcp · Approval enforced in code
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPeekKitchen(true)}
+                    className="rounded-md border border-[var(--border)] bg-[var(--paper)]/80 px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)] lg:hidden"
+                  >
+                    Peek kitchen
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={historyOpen}
+                    onClick={() => setHistoryOpen((v) => !v)}
+                    className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)]"
+                  >
+                    Tickets ({conversations.length})
+                  </button>
                 <button
                   type="button"
                   aria-pressed={quickMode}
@@ -1187,9 +1211,9 @@ export default function GeniePage() {
             </div>
           </section>
 
-          {/* Right: Live Kitchen Pass Cart Ticket */}
+          {/* Right: Frosted Live Kitchen Pass Cart Ticket */}
           <aside className="flex min-w-0 flex-col gap-4">
-            <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-4 font-ticket text-sm shadow-sm">
+            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/85 p-4 font-ticket text-sm shadow-lg backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-dashed border-[var(--border)] pb-2">
                 <span className="text-xs font-bold uppercase tracking-widest">
                   Live Kitchen Ticket
@@ -1342,7 +1366,7 @@ export default function GeniePage() {
             </div>
 
             {liveTools.length > 0 && (
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-3 font-ticket text-[11px] text-[var(--ink-muted)]">
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/82 p-3 font-ticket text-[11px] text-[var(--ink-muted)] backdrop-blur-md">
                 Last turn: {liveTools.length} MCP tool call{liveTools.length === 1 ? '' : 's'}
               </div>
             )}
@@ -1373,6 +1397,7 @@ export default function GeniePage() {
             }}
           />
         </main>
+        </>
       )}
     </div>
   );
