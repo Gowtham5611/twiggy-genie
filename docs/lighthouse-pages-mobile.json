@@ -1,0 +1,87 @@
+{
+  "measuredAt": "2026-12-25T09:00:18.381Z",
+  "environment": "local production build (next start) + mobile preset",
+  "results": [
+    {
+      "route": "/",
+      "perf": 99,
+      "a11y": 96,
+      "bp": 96,
+      "lcp": "0.8 s",
+      "cls": "0",
+      "tbt": "120 ms"
+    },
+    {
+      "route": "/genie",
+      "perf": 86,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "3.7 s",
+      "cls": "0.044",
+      "tbt": "210 ms"
+    },
+    {
+      "route": "/orders",
+      "perf": 81,
+      "a11y": 95,
+      "bp": 96,
+      "lcp": "3.5 s",
+      "cls": "0.184",
+      "tbt": "120 ms"
+    },
+    {
+      "route": "/explore",
+      "perf": 84,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "0.8 s",
+      "cls": "0.304",
+      "tbt": "140 ms"
+    },
+    {
+      "route": "/group",
+      "perf": 81,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "3.5 s",
+      "cls": "0.182",
+      "tbt": "150 ms"
+    },
+    {
+      "route": "/login",
+      "perf": 96,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "0.8 s",
+      "cls": "0.109",
+      "tbt": "100 ms"
+    },
+    {
+      "route": "/profile",
+      "perf": 76,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "3.1 s",
+      "cls": "0",
+      "tbt": "730 ms"
+    },
+    {
+      "route": "/connect",
+      "perf": 91,
+      "a11y": 100,
+      "bp": 96,
+      "lcp": "3.1 s",
+      "cls": "0",
+      "tbt": "200 ms"
+    },
+    {
+      "route": "/evals",
+      "perf": 89,
+      "a11y": 96,
+      "bp": 96,
+      "lcp": "3.6 s",
+      "cls": "0",
+      "tbt": "140 ms"
+    }
+  ]
+}

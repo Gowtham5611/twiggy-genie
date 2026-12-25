@@ -666,7 +666,7 @@ export default function GeniePage() {
                 : 'idle';
 
   return (
-    <div className="relative flex h-[100dvh] flex-col overflow-hidden">
+    <div className="fixed inset-0 flex flex-col overflow-hidden">
       <Navbar />
       <LivingKitchen state={genieKitchenState} mode="background" />
 

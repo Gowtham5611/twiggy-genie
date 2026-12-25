@@ -65,7 +65,7 @@ export function HomeStreetScene() {
               <rect x="11" y="38" width="26" height="6" rx="2" fill="#c98521" />
               <rect x="11" y="50" width="32" height="14" rx="3" fill="#b8291e" />
             </g>
-            <text x="27" y="114" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
+            <text x="27" y="130" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
               1. ORDER
             </text>
           </g>
@@ -79,7 +79,7 @@ export function HomeStreetScene() {
             <rect x="20" y="48" width="96" height="44" rx="4" fill="#ffbe4f" style={{ opacity: 0.45 + duskOpacity * 0.55 }} stroke="#1b1917" strokeWidth="2" />
             <path className="lk-steam" d="M58 42 Q62 28 58 18" stroke="#fffaf0" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
             <rect x="136" y="48" width="48" height="68" rx="3" fill="#8f5829" stroke="#1b1917" strokeWidth="2" />
-            <text x="105" y="132" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
+            <text x="105" y="148" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
               2. KITCHEN COOKS
             </text>
           </g>
@@ -91,19 +91,21 @@ export function HomeStreetScene() {
             <rect x="18" y="60" width="36" height="28" rx="3" fill="#ffd970" style={{ opacity: 0.35 + duskOpacity * 0.65 }} stroke="#1b1917" strokeWidth="1.8" />
             <rect x="82" y="58" width="42" height="62" rx="3" fill="#a66509" stroke="#1b1917" strokeWidth="2" />
             <circle cx="92" cy="92" r="3" fill="#f7f1e5" />
-            <text x="74" y="136" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
+            <text x="74" y="152" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#f7f1e5">
               3. DOORSTEP
             </text>
           </g>
 
           {/* Moving Delivery Scooter riding along the street */}
-          <g transform="translate(170, 152)" className="lk-scooter">
-            <polygon points="62,22 126,6 126,40" fill="#ffe18c" style={{ opacity: 0.25 + duskOpacity * 0.4 }} />
-            <rect x="0" y="6" width="22" height="18" rx="3" fill="#b8291e" stroke="#1b1917" strokeWidth="2" />
-            <circle cx="32" cy="2" r="7.5" fill="#f2b959" stroke="#1b1917" strokeWidth="1.8" />
-            <path d="M16 32 L54 32 L60 18" stroke="#1b1917" strokeWidth="3" strokeLinecap="round" />
-            <circle cx="18" cy="36" r="8" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.4" />
-            <circle cx="54" cy="36" r="8" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.4" />
+          <g transform="translate(170, 152)">
+            <g className="lk-scooter">
+              <polygon points="62,22 126,6 126,40" fill="#ffe18c" style={{ opacity: 0.25 + duskOpacity * 0.4 }} />
+              <rect x="0" y="6" width="22" height="18" rx="3" fill="#b8291e" stroke="#1b1917" strokeWidth="2" />
+              <circle cx="32" cy="2" r="7.5" fill="#f2b959" stroke="#1b1917" strokeWidth="1.8" />
+              <path d="M16 32 L54 32 L60 18" stroke="#1b1917" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="18" cy="36" r="8" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.4" />
+              <circle cx="54" cy="36" r="8" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.4" />
+            </g>
           </g>
         </svg>
       </div>

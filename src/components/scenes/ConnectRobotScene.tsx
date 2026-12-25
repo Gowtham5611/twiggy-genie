@@ -23,16 +23,18 @@ export function ConnectRobotScene({ connected }: { connected: boolean }) {
       <div className="h-44 w-full overflow-hidden border-b border-[var(--border)] bg-[var(--paper)]">
         <svg viewBox="0 0 720 180" preserveAspectRatio="xMidYMid slice" className="h-full w-full" fill="none">
           {/* AI Robot (Left) */}
-          <g transform="translate(105, 36)" className="lk-bob">
-            <line x1="42" y1="0" x2="42" y2="18" stroke="var(--ink)" strokeWidth="3" />
-            <circle cx="42" cy="0" r="6" fill={connected ? '#6fd199' : '#f2b959'} stroke="#1b1917" strokeWidth="2" />
-            <rect x="8" y="18" width="68" height="48" rx="12" fill="var(--paper-elevated)" stroke="#1b1917" strokeWidth="2.4" />
-            <circle cx="28" cy="40" r="6" fill={connected ? '#1e5e39' : '#524b42'} />
-            <circle cx="56" cy="40" r="6" fill={connected ? '#1e5e39' : '#524b42'} />
-            <rect x="20" y="72" width="44" height="36" rx="8" fill="#d8cebe" stroke="#1b1917" strokeWidth="2.2" />
-            <text x="42" y="128" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="var(--ink)">
-              AI CLIENT
-            </text>
+          <g transform="translate(105, 36)">
+            <g className="lk-bob">
+              <line x1="42" y1="0" x2="42" y2="18" stroke="var(--ink)" strokeWidth="3" />
+              <circle cx="42" cy="0" r="6" fill={connected ? '#6fd199' : '#f2b959'} stroke="var(--ink)" strokeWidth="2" />
+              <rect x="8" y="18" width="68" height="48" rx="12" fill="var(--paper-elevated)" stroke="var(--ink)" strokeWidth="2.4" />
+              <circle cx="28" cy="40" r="6" fill={connected ? '#1e5e39' : '#c8beaf'} />
+              <circle cx="56" cy="40" r="6" fill={connected ? '#1e5e39' : '#c8beaf'} />
+              <rect x="20" y="72" width="44" height="36" rx="8" fill="#d8cebe" stroke="var(--ink)" strokeWidth="2.2" />
+              <text x="42" y="128" textAnchor="middle" fontSize="11" fontFamily="monospace" fontWeight="700" fill="var(--ink)">
+                AI CLIENT
+              </text>
+            </g>
           </g>
 
           {/* Cable linking Robot to Kitchen */}
