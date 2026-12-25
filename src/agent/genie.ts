@@ -821,33 +821,64 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
         const attemptTimeout = computeProviderTimeoutMs(attemptRemaining);
         if (attemptTimeout < 2_000) break;
 
+        const attemptAbort = new AbortController();
+        const hardTimer = setTimeout(() => attemptAbort.abort(), attemptTimeout);
         let chunkEmitted = false;
         try {
-          const streamResult = streamText({
-            model: provider.model(),
-            system: systemPrompt,
-            messages: modelMessages,
-            tools: aiTools,
-            stopWhen: stepCountIs(MAX_AGENT_STEPS),
-            abortSignal: AbortSignal.timeout(attemptTimeout),
-          });
+          const runProviderAttempt = async () => {
+            const streamResult = streamText({
+              model: provider.model(),
+              system: systemPrompt,
+              messages: modelMessages,
+              tools: aiTools,
+              stopWhen: stepCountIs(MAX_AGENT_STEPS),
+              abortSignal: attemptAbort.signal,
+            });
 
-          let buffer = '';
-          for await (const part of streamResult.fullStream) {
-            if (part.type === 'text-delta') {
-              chunkEmitted = true;
-              buffer += part.text;
-              emit({ type: 'delta', text: part.text });
-            } else if (part.type === 'error') {
-              throw part.error;
+            let buffer = '';
+            for await (const part of streamResult.fullStream) {
+              if (part.type === 'text-delta') {
+                chunkEmitted = true;
+                buffer += part.text;
+                emit({ type: 'delta', text: part.text });
+              } else if (part.type === 'error') {
+                throw part.error;
+              }
             }
-          }
 
-          const usage = await streamResult.totalUsage;
-          inputTokens = usage.inputTokens ?? 0;
-          outputTokens = usage.outputTokens ?? 0;
-          totalTokens = usage.totalTokens ?? inputTokens + outputTokens;
-          reply = buffer.trim();
+            let inTok = 0;
+            let outTok = 0;
+            let totTok = 0;
+            try {
+              const usage = await Promise.race([
+                streamResult.totalUsage,
+                new Promise<null>((r) => setTimeout(() => r(null), 1500)),
+              ]);
+              if (usage) {
+                inTok = usage.inputTokens ?? 0;
+                outTok = usage.outputTokens ?? 0;
+                totTok = usage.totalTokens ?? inTok + outTok;
+              }
+            } catch {
+              // Usage accounting failure must never stall the reply
+            }
+            return { buffer, inTok, outTok, totTok };
+          };
+
+          const attemptResult = await Promise.race([
+            runProviderAttempt(),
+            new Promise<never>((_, reject) =>
+              setTimeout(
+                () => reject(new Error(`Provider ${provider.id} hard timeout after ${attemptTimeout}ms`)),
+                attemptTimeout + 500,
+              ),
+            ),
+          ]);
+
+          inputTokens = attemptResult.inTok;
+          outputTokens = attemptResult.outTok;
+          totalTokens = attemptResult.totTok;
+          reply = attemptResult.buffer.trim();
           lastError = null;
           providerSucceeded = true;
           break;
@@ -865,6 +896,8 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
             break;
           }
           break;
+        } finally {
+          clearTimeout(hardTimer);
         }
       }
 
