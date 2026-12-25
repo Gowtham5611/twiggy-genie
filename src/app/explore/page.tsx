@@ -50,6 +50,15 @@ export default function ExplorePage() {
   const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const q = sp.get('query');
+      const c = sp.get('cuisine');
+      const ci = sp.get('city');
+      if (q) setQuery(q);
+      if (c) setCuisine(c);
+      if (ci && (CITIES as readonly string[]).includes(ci)) setCity(ci);
+    }
     fetch('/api/cart')
       .then(async (res) => {
         if (!res.ok) return;

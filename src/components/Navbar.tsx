@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -130,10 +131,14 @@ export function Navbar() {
               Log in
             </Link>
           )}
+          <div className="ml-1.5 shrink-0">
+            <ThemeToggle compact />
+          </div>
         </nav>
 
-        {/* Mobile auth badge + toggle */}
+        {/* Mobile auth badge + theme + toggle */}
         <div className="flex items-center gap-1.5 md:hidden">
+          <ThemeToggle compact />
           {user && (
             <Link
               href="/profile"
@@ -205,6 +210,9 @@ export function Navbar() {
               </Link>
             </>
           )}
+          <div className="w-full pt-1">
+            <ThemeToggle />
+          </div>
         </nav>
       )}
     </header>

@@ -197,6 +197,7 @@ export default function GeniePage() {
   const [retryBlockedByMutation, setRetryBlockedByMutation] = useState(false);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [judgeMode, setJudgeMode] = useState(false);
+  const [quickMode, setQuickMode] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const holdTimerRef = useRef<number | null>(null);
@@ -321,6 +322,7 @@ export default function GeniePage() {
           message: text,
           conversation_id: conversationId,
           source,
+          mode: quickMode ? 'quick' : 'auto',
           client_request_id: clientRequestId,
         }),
       });
@@ -553,13 +555,27 @@ export default function GeniePage() {
                   Connected via /mcp · Approval enforced in code
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={startNewTicket}
-                className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--paper)]"
-              >
-                + New ticket
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={quickMode}
+                  onClick={() => setQuickMode((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1 font-ticket text-[11px] font-semibold transition-colors ${
+                    quickMode
+                      ? 'border-[var(--turmeric)] bg-[var(--turmeric)]/15 text-[var(--turmeric)]'
+                      : 'border-[var(--border)] text-[var(--ink-muted)] hover:bg-[var(--paper)]'
+                  }`}
+                >
+                  {quickMode ? 'Quick (no AI): ON' : 'Quick (no AI)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={startNewTicket}
+                  className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--paper)]"
+                >
+                  + New ticket
+                </button>
+              </div>
             </div>
 
             {hasSticky && (

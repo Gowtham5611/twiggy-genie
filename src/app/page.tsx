@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Hero3D } from '@/components/Hero3D';
+import { HomeSearchBar } from '@/components/HomeSearchBar';
 import { JudgeModeButton } from '@/components/JudgeModeButton';
 import { LiveAllergenDemo } from '@/components/LiveAllergenDemo';
 import { Navbar } from '@/components/Navbar';
@@ -50,7 +51,11 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="mt-12">
+        <div className="mt-8">
+          <HomeSearchBar />
+        </div>
+
+        <div className="mt-10">
           <LiveAllergenDemo />
         </div>
 
