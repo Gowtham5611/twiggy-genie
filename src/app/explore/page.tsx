@@ -41,6 +41,8 @@ export default function ExplorePage() {
   const [vegOnly, setVegOnly] = useState(false);
   const [jainOnly, setJainOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState('');
+  const [minRating, setMinRating] = useState('');
+  const [maxEta, setMaxEta] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
   const [restaurants, setRestaurants] = useState<RestaurantItem[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -76,6 +78,8 @@ export default function ExplorePage() {
     if (vegOnly) params.set('veg_only', 'true');
     if (jainOnly) params.set('jain_only', 'true');
     if (maxPrice.trim()) params.set('max_price', maxPrice.trim());
+    if (minRating.trim()) params.set('min_rating', minRating.trim());
+    if (maxEta.trim()) params.set('max_eta_minutes', maxEta.trim());
 
     setLoading(true);
     setError(null);
@@ -93,7 +97,7 @@ export default function ExplorePage() {
       .finally(() => setLoading(false));
 
     return () => controller.abort();
-  }, [city, cuisine, query, vegOnly, jainOnly, maxPrice, openOnly]);
+  }, [city, cuisine, query, vegOnly, jainOnly, maxPrice, minRating, maxEta, openOnly]);
 
   return (
     <div className="min-h-screen">
@@ -117,7 +121,7 @@ export default function ExplorePage() {
         {/* Filter bar */}
         <section
           aria-label="Filters"
-          className="mt-6 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-6"
+          className="mt-6 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-8"
         >
           <input
             value={query}
@@ -155,8 +159,32 @@ export default function ExplorePage() {
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
             placeholder="Max dish ₹"
+            aria-label="Max dish price"
             className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
           />
+          <select
+            aria-label="Minimum rating"
+            value={minRating}
+            onChange={(e) => setMinRating(e.target.value)}
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+          >
+            <option value="">Any rating</option>
+            <option value="3.5">3.5+ ★</option>
+            <option value="4.0">4.0+ ★</option>
+            <option value="4.5">4.5+ ★</option>
+          </select>
+          <select
+            aria-label="Max delivery time"
+            value={maxEta}
+            onChange={(e) => setMaxEta(e.target.value)}
+            className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+          >
+            <option value="">Any ETA</option>
+            <option value="25">≤ 25 min</option>
+            <option value="30">≤ 30 min</option>
+            <option value="40">≤ 40 min</option>
+            <option value="60">≤ 60 min</option>
+          </select>
           <div className="flex flex-wrap items-center gap-2 font-ticket text-xs">
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />

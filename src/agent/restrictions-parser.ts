@@ -156,7 +156,7 @@ export function parseChatRestrictions(text: string): ParsedRestrictions {
   //    (handles "avoid gluten. also dairy", "peanuts and shellfish give me rashes",
   //    "मुझे मूंगफली से एलर्जी है", etc.)
   const clauses = text
-    .split(/(?:[.!?;।]\s+|\n+|\b(?:but|however|par|lekin|magar)\b)/i)
+    .split(/(?:[.!?;।]\s+|\n+|,\s*(?=(?:kuch|show|find|give|order|get|pls|please|need|want|i\s+want|mujhe\s+chahiye)\b)|\b(?:but|however|par|lekin|magar)\b)/i)
     .map((c) => c.trim())
     .filter(Boolean);
 
