@@ -73,7 +73,7 @@ export function Navbar() {
     : (user?.name?.split(' ')[0] ?? user?.email?.split('@')[0] ?? 'Signed in');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--paper)]/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--paper)]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <Link
           href="/"
