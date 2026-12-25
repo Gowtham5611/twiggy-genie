@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { LivingKitchen, type KitchenSceneState } from '@/components/LivingKitchen';
 import { Navbar } from '@/components/Navbar';
 import { formatOrderTicketCode } from '@/lib/format-reply';
 
@@ -112,6 +113,23 @@ export default function OrdersPage() {
     }
   }
 
+  const focusedOrder =
+    orders.find((o) => o.id === selectedId) ??
+    orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ??
+    orders[0] ??
+    null;
+  const kitchenState: KitchenSceneState = !focusedOrder
+    ? 'idle'
+    : focusedOrder.status === 'PLACED'
+      ? 'approved_placed'
+      : focusedOrder.status === 'ACCEPTED' || focusedOrder.status === 'PREPARING'
+        ? 'preparing'
+        : focusedOrder.status === 'OUT_FOR_DELIVERY'
+          ? 'out_for_delivery'
+          : focusedOrder.status === 'DELIVERED'
+            ? 'delivered'
+            : 'idle';
+
   return (
     <div className="min-h-screen">
       <Navbar />
@@ -129,6 +147,10 @@ export default function OrdersPage() {
           >
             New order →
           </Link>
+        </div>
+
+        <div className="mt-4">
+          <LivingKitchen state={kitchenState} compact />
         </div>
 
         {loading ? (

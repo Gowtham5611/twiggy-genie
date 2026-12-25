@@ -68,11 +68,11 @@ flowchart TB
 
 ## 2. Data Model (`src/db/schema.ts` — 14 Tables)
 
-Migrations: `0000_cold_puma.sql`, `0001_pretty_centennial.sql`, `0002_free_santa_claus.sql` on Neon PostgreSQL `18.7`.
+Migrations: `0000_cold_puma.sql`, `0001_pretty_centennial.sql`, `0002_free_santa_claus.sql`, `0004_add_user_avatar.sql` on Neon PostgreSQL `18.7`.
 
 | Table | Primary Key | Key Columns & Purpose |
 |---|---|---|
-| `users` | `id` (uuid) | `email` (unique), `password_hash`, `name`, `address`, `city`, `lat`, `lng`, `diet` enum, `allergens` (`text[]`), `default_budget` (int INR nullable), `is_eval_user` |
+| `users` | `id` (uuid) | `email` (unique), `password_hash`, `name`, `address`, `city`, `lat`, `lng`, `diet` enum, `allergens` (`text[]`), `default_budget` (int INR nullable), `avatar_preset` (text nullable), `avatar_data_url` (text nullable, owner-only), `is_eval_user` |
 | `tokens` | `id` (uuid) | `user_id` (FK), `token_hash` (unique SHA-256), `kind` (`session`/`mcp`/`eval`), `expires_at`, `revoked_at` |
 | `restaurants` | `id` (text) | Exact dataset IDs `R001`–`R120`, `city`, `cuisine`, `description`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band`. Indexed on `(city, is_open)`, `(city, cuisine)`, `(rating)`. |
 | `dishes` | `id` (text) | Exact dataset IDs `D0001`–`D3000`, `restaurant_id` (FK), `name`, `veg_type` enum, `jain_friendly`, `spice_level` (`0..5`), **`allergens` (`text[]`, nullable)**, `price` (int INR), `prep_minutes` (int), `rating`. Indexed on `(restaurant_id)`, `(veg_type, jain_friendly)`, `(price)`, `(spice_level)`. |
@@ -158,6 +158,10 @@ Eval users supply only a `city`, mapped to the arithmetic mean coordinates of it
 ### Edge Caching Separation (Safe by URL, Never by Cookie)
 - Because Vercel's CDN excludes `Cookie` from cache keys by default (and refuses to cache `Vary: Cookie`), dual-mode personalised routes (`GET /api/restaurants`, `GET /api/restaurants/[id]`) **cannot** safely use `s-maxage`.
 - **Truly public, edge-cached (`Cache-Control: public, s-maxage=60, stale-while-revalidate=300`):** `GET /api/catalog/restaurants` and `GET /api/catalog/restaurants/[id]` never read `Authorization` or `Cookie` and return zero user/safety fields. `GET /api/evals` uses `s-maxage=300, stale-while-revalidate=600`.
+
+### The Living Kitchen & Private Avatars (`living-kitchen` branch)
+- **Living Kitchen (`src/components/LivingKitchen.tsx`):** 9 handcrafted inline SVG + CSS scenes (`idle`, `searching`, `safety_check`, `added_to_cart`, `preview`, `approved_placed`, `preparing`, `out_for_delivery`, `delivered`) driven purely by real app state across `/genie` and `/orders`. Uses `transform`/`opacity`-only animations, `contain: layout paint`, `visibilitychange` hidden-tab pause, a `"Reduce animation"` toggle (`localStorage: twiggy_reduce_motion`), and `prefers-reduced-motion` support.
+- **Private Avatars (`src/lib/avatar.ts`, `src/app/api/auth/avatar/route.ts`):** 6 self-drawn SVG presets plus owner-only raster uploads (`JPEG`, `PNG`, `WebP` verified by magic bytes; rejects SVG/HTML/spoofed MIME; resized client-side via Canvas to a `128×128` square stripping EXIF/metadata; served strictly with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`). `/api/auth/me` exposes only `avatar_preset` and `has_avatar_upload`.
 - **MCP & personalised / private / live routes are uncached (`Cache-Control: private, no-store`):** enforced both in route handlers and via `next.config.ts` `headers()` for `/mcp`, `/api/restaurants*`, `/api/cart*`, `/api/orders*`, `/api/auth/*`, `/api/chat*`, `/api/groups*`, `/api/eval/*`, and `/api/health`. Cart, `preview_order`, and `place_order` always query live Postgres.
 - **Note on UI pages:** `/explore` and `/restaurants/[id]` currently still fetch `/api/restaurants*` (uncached), not `/api/catalog/*`.
 - Verified by `tests/integration/cache-isolation.test.ts` (two users with different allergies on `R007`) and live Vercel header probes (`X-Vercel-Cache: HIT` on `/api/catalog/*` and `/api/evals`, `MISS` + `private, no-store` on `/api/restaurants/R001`, `/api/cart`, `/api/health`).

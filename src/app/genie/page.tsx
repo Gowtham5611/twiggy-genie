@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
+import { LivingKitchen, type KitchenSceneState } from '@/components/LivingKitchen';
 import { Navbar } from '@/components/Navbar';
+import { UserAvatar } from '@/components/UserAvatar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
 import { formatOrderTicketCode } from '@/lib/format-reply';
@@ -200,6 +202,7 @@ export default function GeniePage() {
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [usuals, setUsuals] = useState<UsualSuggestion[]>([]);
+  const [userAvatar, setUserAvatar] = useState<{ preset?: string | null; hasUpload?: boolean }>({});
   const [input, setInput] = useState('');
   const [inputSource, setInputSource] = useState<'text' | 'voice'>('text');
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
@@ -274,6 +277,19 @@ export default function GeniePage() {
         if (!res.ok) return;
         const json = await res.json();
         setUsuals(json.usuals ?? []);
+      })
+      .catch(() => {});
+
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.user) {
+          setUserAvatar({
+            preset: json.user.avatar_preset,
+            hasUpload: json.user.has_avatar_upload,
+          });
+        }
       })
       .catch(() => {});
   }, []);
@@ -624,6 +640,23 @@ export default function GeniePage() {
       restrictions.maxBudget !== null ||
       (restrictions.maxEtaMinutes !== null && restrictions.maxEtaMinutes !== undefined));
 
+  const lastTool = liveTools[liveTools.length - 1];
+  const genieKitchenState: KitchenSceneState = placedOrder
+    ? 'approved_placed'
+    : activeToolLabel && /search|menu|restaurant/i.test(activeToolLabel)
+      ? 'searching'
+      : activeToolLabel && /safety|check/i.test(activeToolLabel)
+        ? 'safety_check'
+        : activeToolLabel && /updating|cart/i.test(activeToolLabel)
+          ? 'added_to_cart'
+          : lastTool?.isError
+            ? 'safety_check'
+            : pendingPreview
+              ? 'preview'
+              : cart && cart.items.length > 0
+                ? 'added_to_cart'
+                : 'idle';
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
@@ -657,7 +690,10 @@ export default function GeniePage() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
+          <div className="min-w-0 lg:col-span-2">
+            <LivingKitchen state={genieKitchenState} compact />
+          </div>
           {/* Left: Streaming Genie Chat */}
           <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
@@ -946,18 +982,27 @@ export default function GeniePage() {
                   )}
 
                   {(m.role === 'user' || m.content) && (
-                    <div
-                      className={`max-w-[90%] min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
-                        m.role === 'user'
-                          ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
-                          : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
-                      }`}
-                    >
-                      {m.role === 'assistant' ? (
-                        <ChatMarkdown text={m.content} />
-                      ) : (
-                        m.content
+                    <div className={`flex max-w-[92%] items-end gap-2 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                      {m.role === 'user' && (
+                        <UserAvatar
+                          preset={userAvatar.preset}
+                          hasUpload={userAvatar.hasUpload}
+                          size={24}
+                        />
                       )}
+                      <div
+                        className={`min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                          m.role === 'user'
+                            ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
+                            : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
+                        }`}
+                      >
+                        {m.role === 'assistant' ? (
+                          <ChatMarkdown text={m.content} />
+                        ) : (
+                          m.content
+                        )}
+                      </div>
                     </div>
                   )}
                   {m.role === 'assistant' && (() => {
