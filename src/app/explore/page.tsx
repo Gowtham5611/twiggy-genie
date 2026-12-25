@@ -1,10 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
+
+const ExploreParadeScene = dynamic(
+  () => import('@/components/scenes/ExploreParadeScene').then((m) => m.ExploreParadeScene),
+  { ssr: false },
+);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const CUISINES = [
@@ -159,6 +165,15 @@ export default function ExplorePage() {
           >
             Ask Genie instead →
           </Link>
+        </div>
+
+        {/* Explore-only Floating Food Parade Scene */}
+        <div className="mt-5">
+          <ExploreParadeScene
+            activeCuisine={cuisine}
+            city={city}
+            onPickCuisine={(next) => setCuisine(next)}
+          />
         </div>
 
         {/* City-filtered cuisine chips (only cuisines with actual results in this city) */}
