@@ -247,6 +247,92 @@ body {
   animation-delay: 0.35s;
 }
 
+.lk-root[data-paused="true"] *,
+.lk-root[data-paused="true"] *::before,
+.lk-root[data-paused="true"] *::after {
+  animation-play-state: paused !important;
+}
+
+@keyframes lkDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50% { transform: translate3d(0, -7px, 0) rotate(5deg); }
+}
+@keyframes lkDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
+  50% { transform: translate3d(-5px, -8px, 0) rotate(-4deg); }
+}
+@keyframes lkSteam {
+  0% { opacity: 0; transform: translate3d(0, 4px, 0); }
+  45% { opacity: 0.75; transform: translate3d(0, -3px, 0); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0); }
+}
+@keyframes lkCardFlip {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-5px); }
+}
+@keyframes lkBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes lkPushBin {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 1; }
+  55% { transform: translate3d(68px, 12px, 0) scale(0.7); opacity: 0.85; }
+  75% { transform: translate3d(76px, 28px, 0) scale(0.45); opacity: 0; }
+}
+@keyframes lkDropIn {
+  0% { transform: translateY(-28px) scale(0.92); opacity: 0.25; }
+  65% { transform: translateY(3px) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes lkTicketClip {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+@keyframes lkBellRing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+@keyframes lkWave {
+  0%, 100% { opacity: 0.25; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes lkChop {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  45% { transform: rotate(-16deg) translateY(-8px); }
+  65% { transform: rotate(2deg) translateY(2px); }
+}
+@keyframes lkWokBig {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40% { transform: rotate(-8deg) translateY(-5px); }
+  75% { transform: rotate(4deg) translateY(2px); }
+}
+@keyframes lkScooter {
+  0% { transform: translateX(-46px); }
+  50% { transform: translateX(46px); }
+  100% { transform: translateX(-46px); }
+}
+@keyframes lkClocheLift {
+  0%, 20% { transform: translateY(10px); opacity: 0.95; }
+  65%, 100% { transform: translateY(-16px); opacity: 0.85; }
+}
+
+.lk-drift-a { animation: lkDriftA 4.2s ease-in-out infinite; }
+.lk-drift-b { animation: lkDriftB 5.1s ease-in-out infinite; }
+.lk-steam { animation: lkSteam 1.8s ease-in-out infinite; }
+.lk-delay-1 { animation-delay: 0.45s; }
+.lk-card-flip { animation: lkCardFlip 1.4s ease-in-out infinite; }
+.lk-bob { animation: lkBob 1.9s ease-in-out infinite; }
+.lk-push-bin { animation: lkPushBin 2.2s ease-in-out infinite; }
+.lk-drop-in { animation: lkDropIn 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lk-ticket-clip { animation: lkTicketClip 2.4s ease-in-out infinite; }
+.lk-bell-ring { animation: lkBellRing 0.55s ease-in-out infinite; }
+.lk-wave { animation: lkWave 0.9s ease-in-out infinite; }
+.lk-chop { animation: lkChop 0.75s ease-in-out infinite; }
+.lk-wok-big { animation: lkWokBig 0.95s ease-in-out infinite; }
+.lk-scooter { animation: lkScooter 3.4s ease-in-out infinite; }
+.lk-cloche-lift { animation: lkClocheLift 2.8s ease-in-out infinite alternate; }
+
 /* Safe padding below sticky mobile bottom tabs */
 .kp-bottom-pad {
   padding-bottom: 5.5rem;
