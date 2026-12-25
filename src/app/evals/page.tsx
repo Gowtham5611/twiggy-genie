@@ -1,7 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { Navbar } from '@/components/Navbar';
+
+const EvalsJudgeScene = dynamic(
+  () => import('@/components/scenes/EvalsJudgeScene').then((m) => m.EvalsJudgeScene),
+  { ssr: false },
+);
 
 interface EvalIntentRow {
   id: number;
@@ -131,6 +137,11 @@ export default function EvalsPage() {
                 .map(([m, n]) => `${m} (${n})`)
                 .join(', ')}
             </p>
+
+            <EvalsJudgeScene
+              passedCount={active.task_success_count}
+              totalCount={active.intents_run}
+            />
 
             <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
