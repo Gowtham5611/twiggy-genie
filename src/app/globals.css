@@ -212,19 +212,24 @@ body {
   }
 }
 
-.kp-bg-float-a {
-  animation: kpFloatA 12s ease-in-out infinite;
-  will-change: transform;
-}
-
-.kp-bg-float-b {
-  animation: kpFloatB 15s ease-in-out infinite;
-  will-change: transform;
-}
-
+.kp-bg-float-a,
+.kp-bg-float-b,
 .kp-bg-float-c {
-  animation: kpFloatC 18s ease-in-out infinite;
-  will-change: transform;
+  animation: none;
+}
+
+@media (min-width: 768px) {
+  .kp-bg-float-a {
+    animation: kpFloatA 12s ease-in-out infinite;
+  }
+
+  .kp-bg-float-b {
+    animation: kpFloatB 15s ease-in-out infinite;
+  }
+
+  .kp-bg-float-c {
+    animation: kpFloatC 18s ease-in-out infinite;
+  }
 }
 
 .kp-wok-toss {

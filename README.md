@@ -11,9 +11,9 @@ A food-delivery commerce backend, remote MCP server, and AI ordering agent built
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-1b1917?style=flat-square&logo=next.js&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Postgres" src="https://img.shields.io/badge/Neon-PostgreSQL%2018-236b42?style=flat-square&logo=postgresql&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/Vitest-90%2F90%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/Vitest-112%2F112%20passing-236b42?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP%20Tasks-15%2F15%20passing-236b42?style=flat-square" />
-  <img alt="Lighthouse" src="https://img.shields.io/badge/Lighthouse%20Mobile-91%2F96%2F100%2F100-236b42?style=flat-square" />
+  <img alt="Lighthouse" src="https://img.shields.io/badge/Lighthouse%20Mobile-Perf%2096%20(prev)%20%7C%20A11y%2096%20%7C%20SEO%20100-236b42?style=flat-square" />
   <img alt="Evals" src="https://img.shields.io/badge/Evals%20v3%20Strict-35%2F40%20%7C%200%20Safety%20Violations-236b42?style=flat-square" />
   <img alt="Playwright" src="https://img.shields.io/badge/Playwright-E2E%20passing-236b42?style=flat-square&logo=playwright&logoColor=white" />
 </p>
@@ -69,7 +69,7 @@ All three layers share **one domain service layer** and **one code-enforced safe
 | **M1 — Auth & Profile** | Sign up, log in, log out, profile (address, diet, allergens, default budget), per-user isolation | **Done** | `bcryptjs` (rejects >72 UTF-8 bytes), SHA-256 token hashes, expiring/revocable tokens |
 | **M2 — Commerce API** | Search (cuisine, veg/jain, price, rating, ETA, spice 0–5), menus, carts, lifecycle simulator, closed-restaurant block | **Done** | 120 restaurants, 3,000 dishes on Neon PostgreSQL 18.7; timestamp-derived 5-state lifecycle |
 | **M3 — MCP Server** | Remote stateless Streamable HTTP `/mcp`, 8 exact typed tools, bearer auth, single-use `confirmation_id` | **Done** | Verified live via `npm run test:mcp` and `scripts/test-mcp-15-hidden.ts` (`15/15` passing) |
-| **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done** | `place_order` stripped from LLM; approval enforced in code (`/api/chat/approve` or strict standalone `"yes"`) |
+| **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done (Fallback live)** | Chain: Gemini → Groq → OpenRouter free → Cloudflare Workers AI (`45s` total budget, `401`/`429` cooldowns) → **Quick Mode (no AI)** over `/mcp`. Primary Gemini `AQ.` key currently `401`; Groq & Quick Mode verified live |
 | **M5 — Guardrails** | Allergens (synonyms + name-implied + missing = unsafe), diet (incl. egg exclusion for veg/jain), >₹2,000 gate, injection defense | **Done** | Triple-enforced in `add_to_cart`, `preview_order`, and `place_order`; zero hardcoded restaurant IDs/intents |
 | **M6 — Evals** | End-to-end runner across all 40 intents reporting success, violations, tool calls, latency, tokens, cost | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (0 violations) → **v3 Strict:** `35/40` (1 strict check fail on #5, 0 safety violations; see below) |
 | **Good to have** | Streaming tool trace, preference memory (`Your usual`), live SSE tracking (`/orders`) | **Done** | All live |
