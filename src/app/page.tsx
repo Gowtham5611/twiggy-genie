@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import Link from 'next/link';
 import { Hero3D } from '@/components/Hero3D';
 import { HomeSearchBar } from '@/components/HomeSearchBar';
+import { HomeStreetScene } from '@/components/scenes/HomeStreetScene';
 import { JudgeModeButton } from '@/components/JudgeModeButton';
 import { LiveAllergenDemo } from '@/components/LiveAllergenDemo';
 import { Navbar } from '@/components/Navbar';
@@ -69,6 +70,10 @@ export default async function HomePage() {
           <div className="lg:col-span-5">
             <Hero3D />
           </div>
+        </div>
+
+        <div className="mt-8">
+          <HomeStreetScene />
         </div>
 
         <div className="mt-8">

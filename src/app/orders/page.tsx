@@ -1,10 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { LivingKitchen, type KitchenSceneState } from '@/components/LivingKitchen';
+import type { OrderMapStatus } from '@/components/scenes/DeliveryMapScene';
 import { Navbar } from '@/components/Navbar';
 import { formatOrderTicketCode } from '@/lib/format-reply';
+
+const DeliveryMapScene = dynamic(
+  () => import('@/components/scenes/DeliveryMapScene').then((m) => m.DeliveryMapScene),
+  { ssr: false },
+);
 
 const PASS_STATES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
 
@@ -139,19 +145,7 @@ export default function OrdersPage() {
     orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ??
     orders[0] ??
     null;
-  const kitchenState: KitchenSceneState = !focusedOrder
-    ? 'idle'
-    : focusedOrder.status === 'PLACED'
-      ? 'preview'
-      : focusedOrder.status === 'ACCEPTED'
-        ? 'accepted'
-        : focusedOrder.status === 'PREPARING'
-          ? 'preparing'
-          : focusedOrder.status === 'OUT_FOR_DELIVERY'
-            ? 'out_for_delivery'
-            : focusedOrder.status === 'DELIVERED'
-              ? 'delivered'
-              : 'idle';
+  const mapStatus: OrderMapStatus = focusedOrder ? focusedOrder.status : 'IDLE';
 
   return (
     <div className="min-h-screen">
@@ -180,17 +174,7 @@ export default function OrdersPage() {
         </div>
 
         <div className="mt-5">
-          <LivingKitchen
-            state={kitchenState}
-            mode="wide"
-            badgeOverride={focusedOrder?.status === 'PLACED' ? 'Placed' : undefined}
-            titleOverride={focusedOrder?.status === 'PLACED' ? 'Ticket Clipped on the Rail' : undefined}
-            captionOverride={
-              focusedOrder?.status === 'PLACED'
-                ? 'Your approved order is on the kitchen rail waiting to be accepted.'
-                : undefined
-            }
-          />
+          <DeliveryMapScene status={mapStatus} etaMinutes={focusedOrder?.eta_minutes ?? null} />
         </div>
 
         {loading ? (

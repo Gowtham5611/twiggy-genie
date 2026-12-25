@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSceneMotion } from '@/components/scenes/useSceneMotion';
 
 export type KitchenSceneState =
   | 'idle'
@@ -446,14 +446,38 @@ function FullKitchenSvg({
         <circle cx="62" cy="-5" r="7" fill="#3a7a52" stroke="#1b1917" strokeWidth="1.6" />
       </g>
 
-      {/* ── Active Action Stage on Right Burner / Counter (`x = 340..500`, Visible Beside Panels!) ── */}
+      {/* ── Idle / Active Wok Toss & Steam on Right Burner (`x = 384`) ── */}
       {(state === 'idle' || state === 'searching' || state === 'preview' || state === 'out_for_delivery') && (
-        <g transform="translate(384, 492)">
+        <g transform="translate(384, 486)">
           <path className="lk-steam" d="M36 -2 Q42 -18 36 -34" stroke="var(--lk-steam)" strokeWidth="3" strokeLinecap="round" />
-          <path d="M4 20 C4 42 20 52 44 52 C68 52 84 42 84 20 Z" fill="#b8291e" stroke="#1b1917" strokeWidth="2.4" />
-          <rect x="0" y="14" width="92" height="9" rx="4.5" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
+          <g className="lk-wok-big scene-desktop-only" style={{ transformOrigin: '44px 36px' }}>
+            <circle cx="38" cy="14" r="3.5" fill="#b8291e" />
+            <circle cx="52" cy="10" r="3.2" fill="#2d7a4c" />
+            <path d="M4 26 C4 48 20 56 44 56 C68 56 84 48 84 26 Z" fill="#b8291e" stroke="#1b1917" strokeWidth="2.4" />
+            <rect x="0" y="20" width="92" height="9" rx="4.5" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
+            <path d="M84 32 L114 20" stroke="#4e3b2b" strokeWidth="5.5" strokeLinecap="round" />
+          </g>
         </g>
       )}
+
+      {/* ── Helper Carrying Fresh Ingredient Crate (Busy Kitchen Life, Desktop Animated) ── */}
+      <g transform="translate(64, 472)" className="scene-desktop-only">
+        <g className="lk-helper-walk">
+          {/* Crate of tomatoes & greens */}
+          <rect x="18" y="32" width="40" height="24" rx="4" fill="#c89763" stroke="#1b1917" strokeWidth="2" />
+          <circle cx="28" cy="29" r="5" fill="#b8291e" stroke="#1b1917" strokeWidth="1.4" />
+          <circle cx="40" cy="27" r="5.5" fill="#2d7a4c" stroke="#1b1917" strokeWidth="1.4" />
+          <circle cx="50" cy="30" r="4.5" fill="#f2b959" stroke="#1b1917" strokeWidth="1.4" />
+        </g>
+      </g>
+
+      {/* ── Second Chopping Station on Right Counter (Busy Kitchen Life) ── */}
+      <g transform="translate(1258, 496)">
+        <g className="lk-chop scene-desktop-only" style={{ transformOrigin: '78px 34px' }}>
+          <path d="M26 22 L70 22 L62 38 L30 38 Z" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="1.8" />
+          <rect x="70" y="22" width="26" height="9" rx="3" fill="#4e3b2b" stroke="#1b1917" strokeWidth="1.6" />
+        </g>
+      </g>
 
       {state === 'accepted' && (
         <g transform="translate(110, 492)">
@@ -558,26 +582,7 @@ export function LivingKitchen({
   titleOverride?: string;
   captionOverride?: string;
 }) {
-  const [reduced, setReduced] = useState(false);
-  const [tabHidden, setTabHidden] = useState(false);
-
-  useEffect(() => {
-    try {
-      setReduced(localStorage.getItem('twiggy_reduce_motion') === '1');
-    } catch {}
-    const onVis = () => setTabHidden(document.visibilityState === 'hidden');
-    onVis();
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, []);
-
-  function toggleReduce() {
-    const next = !reduced;
-    setReduced(next);
-    try {
-      localStorage.setItem('twiggy_reduce_motion', next ? '1' : '0');
-    } catch {}
-  }
+  const { ref, reduced, paused, toggleReduce } = useSceneMotion<HTMLDivElement>();
 
   const baseMeta = KITCHEN_SCENE_META[state];
   const meta = {
@@ -585,7 +590,6 @@ export function LivingKitchen({
     title: titleOverride ?? baseMeta.title,
     caption: captionOverride ?? baseMeta.caption,
   };
-  const paused = reduced || tabHidden;
   const resolvedMode =
     mode === 'background' ? 'background' : mode === 'wide' ? 'wide' : compact ? 'compact' : 'compact';
 
@@ -626,11 +630,12 @@ export function LivingKitchen({
     return (
       <>
         <div
+          ref={ref}
           aria-hidden="true"
           data-kitchen-state={state}
           data-kitchen-mode="background"
           data-paused={paused ? 'true' : 'false'}
-          className="lk-root lk-scene-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          className={`lk-root lk-scene-bg pointer-events-none fixed inset-0 z-0 overflow-hidden ${paused ? 'scene-paused' : ''}`}
         >
           <FullKitchenSvg state={state} />
         </div>

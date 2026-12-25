@@ -403,6 +403,74 @@ body {
   animation: lkDropIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Busy Genie kitchen extra idle life: chopping chef & helper carrying crate */
+@keyframes lkHelperWalk {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(34px); }
+}
+
+@keyframes lkPhoneGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes lkRiderRoute {
+  0% { transform: translate(0px, 0px); }
+  30% { transform: translate(118px, -18px); }
+  65% { transform: translate(236px, 8px); }
+  100% { transform: translate(340px, -10px); }
+}
+
+@keyframes lkStampPress {
+  0%, 100% { transform: translateY(0px); }
+  45% { transform: translateY(14px); }
+  60% { transform: translateY(0px); }
+}
+
+@keyframes lkParadeSpin {
+  0%, 100% { transform: translateY(0px) rotate(-6deg); }
+  50% { transform: translateY(-10px) rotate(6deg); }
+}
+
+@keyframes lkHandWave {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(24deg); }
+}
+
+@keyframes lkHeadShake {
+  0%, 100% { transform: translateX(0px); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+@keyframes lkCablePulse {
+  0%, 100% { opacity: 0.45; transform: scaleX(0.96); }
+  50% { opacity: 1; transform: scaleX(1.02); }
+}
+
+.lk-helper-walk { animation: lkHelperWalk 5.5s ease-in-out infinite; }
+.lk-phone-glow { animation: lkPhoneGlow 2.4s ease-in-out infinite; }
+.lk-rider-route { animation: lkRiderRoute 3.8s ease-in-out infinite; }
+.lk-stamp-press { animation: lkStampPress 2.2s ease-in-out infinite; }
+.lk-parade-spin { animation: lkParadeSpin 4.4s ease-in-out infinite; }
+.lk-hand-wave { animation: lkHandWave 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+.lk-head-shake { animation: lkHeadShake 0.45s ease-in-out 3; }
+.lk-cable-pulse { animation: lkCablePulse 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+
+/* Pause ALL page scenes when hidden / off-screen / Reduce animation toggled */
+.scene-paused *,
+.scene-paused *::before,
+.scene-paused *::after {
+  animation-play-state: paused !important;
+}
+
+/* Lighter motion on small phones (fewer moving secondary props) */
+@media (max-width: 767px) {
+  .scene-desktop-only {
+    animation: none !important;
+  }
+}
+
 @keyframes lkDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
   50% { transform: translate3d(0, -7px, 0) rotate(5deg); }

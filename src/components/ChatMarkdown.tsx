@@ -146,5 +146,5 @@ export function ChatMarkdown({ text }: { text: string }) {
   }
 
   flushList(lines.length);
-  return <div className="space-y-0.5 text-sm">{blocks}</div>;
+  return <div className="space-y-0.5 text-base">{blocks}</div>;
 }

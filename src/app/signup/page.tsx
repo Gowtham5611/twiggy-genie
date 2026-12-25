@@ -1,9 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import type { HatchMood } from '@/components/scenes/AuthHatchScene';
 import { Navbar } from '@/components/Navbar';
+
+const AuthHatchScene = dynamic(
+  () => import('@/components/scenes/AuthHatchScene').then((m) => m.AuthHatchScene),
+  { ssr: false },
+);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -21,6 +28,7 @@ export default function SignupPage() {
   const [defaultBudget, setDefaultBudget] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mood, setMood] = useState<HatchMood>('idle');
 
   function toggleAllergen(item: string) {
     setAllergens((prev) =>
@@ -50,9 +58,11 @@ export default function SignupPage() {
       });
       const json = await res.json();
       if (!res.ok) {
+        setMood('error');
         setError(json.message ?? 'Could not create account.');
         return;
       }
+      setMood('success');
       router.push('/genie');
       router.refresh();
     } catch {
@@ -67,8 +77,9 @@ export default function SignupPage() {
       <Navbar />
       <main className="mx-auto max-w-xl px-6 py-10">
         <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
+          <AuthHatchScene mood={mood} />
           <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-            New Safety Profile
+            Create your account
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold">Sign up</h1>
           <p className="mt-1 text-sm text-[var(--ink-muted)]">
@@ -133,7 +144,12 @@ export default function SignupPage() {
                 required
                 minLength={8}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onFocus={() => setMood('password')}
+                onBlur={() => setMood((m) => (m === 'password' ? 'idle' : m))}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setMood('password');
+                }}
                 className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
               />
             </div>

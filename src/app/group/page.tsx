@@ -1,8 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
+
+const GroupTableScene = dynamic(
+  () => import('@/components/scenes/GroupTableScene').then((m) => m.GroupTableScene),
+  { ssr: false },
+);
 
 interface RestOption {
   id: string;
@@ -44,25 +50,47 @@ export default function GroupOrganiserPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    Promise.all([
-      fetch('/api/groups').then(async (r) => {
-        if (r.status === 401) {
-          setUnauth(true);
-          return null;
-        }
-        return r.json();
-      }),
-      fetch('/api/restaurants?city=Bengaluru&limit=20').then((r) => r.json()),
-    ])
-      .then(([gJson, rJson]) => {
-        if (gJson?.groups) setGroups(gJson.groups);
+  async function loadGroups() {
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 9000);
+    try {
+      const gRes = await fetch('/api/groups', { signal: controller.signal, cache: 'no-store' });
+      if (gRes.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      if (!gRes.ok) throw new Error('Could not load group orders.');
+      const gJson = await gRes.json();
+      if (gJson?.groups) setGroups(gJson.groups);
+
+      const rRes = await fetch('/api/restaurants?city=Bengaluru&limit=20', {
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (rRes.ok) {
+        const rJson = await rRes.json();
         const list = (rJson?.restaurants ?? []) as RestOption[];
         setRestaurants(list);
         if (list[0]) setRestaurantId(list[0].id);
-      })
-      .catch(() => setError('Failed to load group orders.'))
-      .finally(() => setLoading(false));
+      }
+    } catch (err) {
+      setError(
+        err instanceof DOMException && err.name === 'AbortError'
+          ? 'Loading timed out. Please retry.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load group orders.',
+      );
+    } finally {
+      window.clearTimeout(timer);
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadGroups();
   }, []);
 
   async function onCreate(e: FormEvent) {
@@ -133,7 +161,8 @@ export default function GroupOrganiserPage() {
         });
       }
       if (action === 'place' && json.order) {
-        setOrderDone(`Order ${json.order.id} placed (₹${json.order.total}, ${json.order.status})!`);
+        const shortId = String(json.order.id ?? '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+        setOrderDone(`Order #${shortId} placed (₹${json.order.total})!`);
         setPreviewInfo(null);
         setOrgConflictAcked(false);
       }
@@ -156,12 +185,32 @@ export default function GroupOrganiserPage() {
       <Navbar />
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-          Organiser Desk · Guests Never Receive Your Token
+          Order together · Share a private table link
         </p>
         <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
 
+        <div className="mt-5">
+          <GroupTableScene
+            members={unauth ? [] : groups.slice(0, 6).map((g) => g.title)}
+            title="Order Together Around One Table"
+          />
+        </div>
+
         {loading ? (
-          <p className="mt-6 font-ticket text-sm text-[var(--ink-muted)]">Loading…</p>
+          <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+            Loading your group orders…
+          </div>
+        ) : error && !unauth && groups.length === 0 && restaurants.length === 0 ? (
+          <div className="mt-6 rounded-lg border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-center">
+            <p className="text-sm text-[var(--chilli)]">{error}</p>
+            <button
+              type="button"
+              onClick={() => void loadGroups()}
+              className="mt-3 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Retry
+            </button>
+          </div>
         ) : unauth ? (
           <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8 text-center">
             <p className="font-display text-lg font-bold">Log in to host a group order</p>

@@ -10,6 +10,11 @@ export function stripDishIds(text: string): string {
     .replace(/\b(?:dish_id\s*=\s*|id\s*:\s*)[DR]\d{3,4}\b/gi, '')
     .replace(/\b[DR]\d{3,4}\b/g, '')
     .replace(/\bcfm_[A-Za-z0-9_-]+\b/g, '[hidden confirmation]')
+    // Mask full UUID order IDs (including in old saved chat messages) into short #XXXXXX ticket codes
+    .replace(
+      /\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+      (_m, first8: string) => `#${first8.slice(0, 6).toUpperCase()}`,
+    )
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+([.,!?;:])/g, '$1')
     .replace(/^\s+/gm, (m) => m)

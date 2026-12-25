@@ -1,10 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
+
+const ExploreParadeScene = dynamic(
+  () => import('@/components/scenes/ExploreParadeScene').then((m) => m.ExploreParadeScene),
+  { ssr: false },
+);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const CUISINES = [
@@ -44,12 +50,34 @@ export default function ExplorePage() {
   const [minRating, setMinRating] = useState('');
   const [maxEta, setMaxEta] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
+  const [cityCuisines, setCityCuisines] = useState<string[]>([]);
   const [restaurants, setRestaurants] = useState<RestaurantItem[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cart, setCart] = useState<SheetCartState | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/catalog/restaurants?city=${encodeURIComponent(city)}&limit=30&open_only=true`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        const found = [
+          ...new Set(
+            ((json.restaurants ?? []) as Array<{ cuisine?: string }>)
+              .map((r) => r.cuisine)
+              .filter((c): c is string => Boolean(c)),
+          ),
+        ].sort();
+        setCityCuisines(found);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [city]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -69,6 +97,27 @@ export default function ExplorePage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/catalog/restaurants?city=${encodeURIComponent(city)}&limit=30&open_only=true`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        const found = [
+          ...new Set(
+            ((json.restaurants ?? []) as Array<{ cuisine?: string }>)
+              .map((r) => r.cuisine)
+              .filter((c): c is string => Boolean(c)),
+          ),
+        ].sort();
+        setCityCuisines(found);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [city]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,17 +155,57 @@ export default function ExplorePage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-              Direct Commerce Browse (works even if AI is offline)
+              Safe menus in {city}
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold">Explore Restaurants</h1>
           </div>
           <Link
             href="/genie"
-            className="rounded-md bg-[var(--ink)] px-4 py-2 text-xs font-semibold text-[var(--paper)]"
+            className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
           >
             Ask Genie instead →
           </Link>
         </div>
+
+        {/* Explore-only Floating Food Parade Scene */}
+        <div className="mt-5">
+          <ExploreParadeScene
+            activeCuisine={cuisine}
+            city={city}
+            onPickCuisine={(next) => setCuisine(next)}
+          />
+        </div>
+
+        {/* City-filtered cuisine chips (only cuisines with actual results in this city) */}
+        {cityCuisines.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
+            <button
+              type="button"
+              onClick={() => setCuisine('')}
+              className={`rounded-full border px-3 py-1 font-ticket text-xs ${
+                cuisine === ''
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                  : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)]'
+              }`}
+            >
+              All ({city})
+            </button>
+            {cityCuisines.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCuisine(c === cuisine ? '' : c)}
+                className={`rounded-full border px-3 py-1 font-ticket text-xs ${
+                  cuisine === c
+                    ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
+                    : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)] hover:border-[var(--ink)]'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Filter bar */}
         <section
@@ -147,7 +236,7 @@ export default function ExplorePage() {
             onChange={(e) => setCuisine(e.target.value)}
             className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
           >
-            {CUISINES.map((c) => (
+            {CUISINES.filter((c) => !c || cityCuisines.length === 0 || cityCuisines.includes(c)).map((c) => (
               <option key={c || 'all'} value={c}>
                 {c || 'All cuisines'}
               </option>
