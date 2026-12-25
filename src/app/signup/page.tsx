@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { HatchMood } from '@/components/scenes/AuthHatchScene';
+import { AuthSplashArt, type HatchMood } from '@/components/scenes/AuthHatchScene';
 import { Navbar } from '@/components/Navbar';
 
 const AuthHatchScene = dynamic(
@@ -66,6 +66,7 @@ export default function SignupPage() {
       router.push('/genie');
       router.refresh();
     } catch {
+      setMood('error');
       setError('Network error. Please try again.');
     } finally {
       setLoading(false);
@@ -73,11 +74,17 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden">
+      <AuthHatchScene mood={mood} />
       <Navbar />
-      <main className="mx-auto max-w-xl px-6 py-10">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
-          <AuthHatchScene mood={mood} />
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:px-6 lg:py-8">
+        {/* Left / Top splash art */}
+        <div className="lg:col-span-5">
+          <AuthSplashArt mood={mood} />
+        </div>
+
+        {/* Right (laptop) / Bottom sheet (phone) rounded form card */}
+        <div className="animate-sheet-up rounded-t-3xl border border-white/25 bg-[var(--paper-elevated)]/95 p-6 shadow-2xl backdrop-blur-md lg:col-span-7 lg:mx-auto lg:w-full lg:max-w-xl lg:rounded-3xl lg:p-8">
           <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
             Create your account
           </p>
@@ -86,8 +93,8 @@ export default function SignupPage() {
             Your diet, allergens, and budget are enforced in server code on every order.
           </p>
 
-          <form onSubmit={onSubmit} className="mt-6 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={onSubmit} className="mt-5 space-y-3.5">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
                 <label htmlFor="name" className="block text-sm font-medium">
                   Name
@@ -97,7 +104,7 @@ export default function SignupPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
                   placeholder="Gowtham R"
                 />
               </div>
@@ -109,7 +116,7 @@ export default function SignupPage() {
                   id="city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
                 >
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
@@ -130,7 +137,7 @@ export default function SignupPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
               />
             </div>
 
@@ -150,7 +157,7 @@ export default function SignupPage() {
                   setPassword(e.target.value);
                   setMood('password');
                 }}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
               />
             </div>
 
@@ -163,12 +170,12 @@ export default function SignupPage() {
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
                 placeholder="12 MG Road, Indiranagar"
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
                 <label htmlFor="diet" className="block text-sm font-medium">
                   Diet
@@ -177,7 +184,7 @@ export default function SignupPage() {
                   id="diet"
                   value={diet}
                   onChange={(e) => setDiet(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm capitalize"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm capitalize"
                 >
                   {DIETS.map((d) => (
                     <option key={d} value={d}>
@@ -197,7 +204,7 @@ export default function SignupPage() {
                   step={1}
                   value={defaultBudget}
                   onChange={(e) => setDefaultBudget(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-sm"
                   placeholder="500"
                 />
               </div>
@@ -228,7 +235,7 @@ export default function SignupPage() {
             </div>
 
             {error && (
-              <div className="rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3 py-2 text-sm text-[var(--chilli)]">
+              <div className="rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3.5 py-2 text-sm text-[var(--chilli)]">
                 {error}
               </div>
             )}
@@ -236,13 +243,13 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-[var(--ink)] px-4 py-2.5 text-sm font-semibold text-[var(--paper)] transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="w-full rounded-xl bg-[var(--chilli)] px-4 py-3 text-base font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {loading ? 'Creating account…' : 'Create account'}
             </button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-[var(--ink-muted)]">
+          <p className="mt-4 text-center text-sm text-[var(--ink-muted)]">
             Already have an account?{' '}
             <Link href="/login" className="font-semibold text-[var(--chilli)] hover:underline">
               Log in
