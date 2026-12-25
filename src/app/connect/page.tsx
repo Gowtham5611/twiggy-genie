@@ -1,7 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
+
+const ConnectRobotScene = dynamic(
+  () => import('@/components/scenes/ConnectRobotScene').then((m) => m.ConnectRobotScene),
+  { ssr: false },
+);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -105,6 +111,11 @@ export default function ConnectPage() {
           Endpoint: <code className="rounded bg-[var(--paper-elevated)] px-1.5 py-0.5">{mcpUrl}</code>.
           Generate a fresh isolated test token below and paste the config into MCP Inspector, Cursor, or Claude Desktop.
         </p>
+
+        {/* Connect-only AI Robot Plug Scene */}
+        <div className="mt-5">
+          <ConnectRobotScene connected={Boolean(token)} />
+        </div>
 
         {/* Token generator */}
         <section className="ticket-stamp mt-6 rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5">
