@@ -33,6 +33,27 @@ interface OrderSummary {
   items: OrderItem[];
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  PLACED: 'Placed',
+  ACCEPTED: 'Accepted',
+  PREPARING: 'Preparing',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+};
+
+const STEP_HINTS: Record<string, string> = {
+  PLACED: 'Ticket clipped',
+  ACCEPTED: 'Chef ready',
+  PREPARING: 'Cooking fresh',
+  OUT_FOR_DELIVERY: 'Rider en route',
+  DELIVERED: 'At your door',
+};
+
+function formatStatusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+}
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,14 +142,16 @@ export default function OrdersPage() {
   const kitchenState: KitchenSceneState = !focusedOrder
     ? 'idle'
     : focusedOrder.status === 'PLACED'
-      ? 'approved_placed'
-      : focusedOrder.status === 'ACCEPTED' || focusedOrder.status === 'PREPARING'
-        ? 'preparing'
-        : focusedOrder.status === 'OUT_FOR_DELIVERY'
-          ? 'out_for_delivery'
-          : focusedOrder.status === 'DELIVERED'
-            ? 'delivered'
-            : 'idle';
+      ? 'preview'
+      : focusedOrder.status === 'ACCEPTED'
+        ? 'accepted'
+        : focusedOrder.status === 'PREPARING'
+          ? 'preparing'
+          : focusedOrder.status === 'OUT_FOR_DELIVERY'
+            ? 'out_for_delivery'
+            : focusedOrder.status === 'DELIVERED'
+              ? 'delivered'
+              : 'idle';
 
   return (
     <div className="min-h-screen">
@@ -137,20 +160,37 @@ export default function OrdersPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--turmeric)]">
-              Live SSE Kitchen Pass Simulator
+              Live order tracker
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold">Your Orders</h1>
           </div>
-          <Link
-            href="/genie"
-            className="rounded-md bg-[var(--ink)] px-4 py-2 text-xs font-semibold text-[var(--paper)]"
-          >
-            New order →
-          </Link>
+          <div className="flex items-center gap-3">
+            {focusedOrder && focusedOrder.status !== 'DELIVERED' && focusedOrder.status !== 'CANCELLED' && (
+              <span className="rounded-full border border-[var(--leaf)]/40 bg-[var(--leaf)]/12 px-3.5 py-1.5 font-ticket text-xs font-bold text-[var(--leaf)]">
+                Est. arrival: ~{focusedOrder.eta_minutes} min
+              </span>
+            )}
+            <Link
+              href="/genie"
+              className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              New order →
+            </Link>
+          </div>
         </div>
 
-        <div className="mt-4">
-          <LivingKitchen state={kitchenState} compact />
+        <div className="mt-5">
+          <LivingKitchen
+            state={kitchenState}
+            mode="wide"
+            badgeOverride={focusedOrder?.status === 'PLACED' ? 'Placed' : undefined}
+            titleOverride={focusedOrder?.status === 'PLACED' ? 'Ticket Clipped on the Rail' : undefined}
+            captionOverride={
+              focusedOrder?.status === 'PLACED'
+                ? 'Your approved order is on the kitchen rail waiting to be accepted.'
+                : undefined
+            }
+          />
         </div>
 
         {loading ? (
@@ -196,16 +236,16 @@ export default function OrdersPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-[11px] text-[var(--ink-muted)]">
+                      <p className="text-xs text-[var(--ink-muted)]">
                         Ticket {formatOrderTicketCode(order.id)}{' '}
-                        {isLive && <span className="ml-2 text-[var(--leaf)]">● LIVE SSE</span>}
+                        {isLive && <span className="ml-2 text-[var(--leaf)]">● Updating live</span>}
                       </p>
                       <h2 className="font-display text-xl font-bold">{order.restaurant_name}</h2>
-                      <p className="text-xs text-[var(--ink-muted)]">{order.delivery_address}</p>
+                      <p className="text-sm text-[var(--ink-muted)]">{order.delivery_address}</p>
                     </div>
                     <div className="text-right">
                       <span
-                        className={`inline-block rounded px-2 py-0.5 text-xs font-bold ${
+                        className={`inline-block rounded px-2.5 py-1 text-xs font-bold ${
                           order.status === 'CANCELLED'
                             ? 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
                             : order.status === 'DELIVERED'
@@ -213,17 +253,20 @@ export default function OrdersPage() {
                               : 'bg-[var(--turmeric)]/20 text-[var(--turmeric)]'
                         }`}
                       >
-                        {order.status}
+                        {formatStatusLabel(order.status)}
                       </span>
-                      <p className="mt-1 text-base font-bold">₹{order.total}</p>
+                      <p className="mt-1 text-lg font-bold">₹{order.total}</p>
+                      {order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+                        <p className="text-xs text-[var(--ink-muted)]">ETA ~{order.eta_minutes} min</p>
+                      )}
                     </div>
                   </div>
 
                   {/* Large 5-station Kitchen Pass timeline */}
                   {order.status !== 'CANCELLED' && (
                     <ol
-                      aria-label={`Order status progress: ${order.status}`}
-                      className="mt-5 grid gap-2 sm:grid-cols-5"
+                      aria-label={`Order status progress: ${formatStatusLabel(order.status)}`}
+                      className="mt-5 grid gap-2.5 sm:grid-cols-5"
                     >
                       {PASS_STATES.map((st, idx) => {
                         const done = idx <= stageIdx;
@@ -231,16 +274,16 @@ export default function OrdersPage() {
                         return (
                           <li
                             key={st}
-                            className={`flex items-center gap-2.5 rounded-lg border p-2.5 sm:flex-col sm:items-center sm:gap-1.5 sm:text-center ${
+                            className={`flex items-center gap-2.5 rounded-xl border p-3 sm:flex-col sm:items-center sm:gap-1.5 sm:text-center ${
                               current
-                                ? 'border-[var(--leaf)] bg-[var(--leaf)]/12'
+                                ? 'border-[var(--leaf)] bg-[var(--leaf)]/14 shadow-sm'
                                 : done
                                   ? 'border-[var(--leaf)]/40 bg-[var(--paper)]'
                                   : 'border-[var(--border)] bg-[var(--paper)]/50 opacity-70'
                             }`}
                           >
                             <span
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                                 done
                                   ? 'bg-[var(--leaf)] text-white'
                                   : 'border border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink-muted)]'
@@ -248,13 +291,18 @@ export default function OrdersPage() {
                             >
                               {done ? '✓' : idx + 1}
                             </span>
-                            <span
-                              className={`text-[11px] font-bold tracking-wide sm:text-[10px] ${
-                                done ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)]'
-                              }`}
-                            >
-                              {st.replace(/_/g, ' ')}
-                            </span>
+                            <div className="min-w-0">
+                              <p
+                                className={`text-xs font-bold ${
+                                  done ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)]'
+                                }`}
+                              >
+                                {formatStatusLabel(st)}
+                              </p>
+                              <p className="text-[11px] text-[var(--ink-muted)]">
+                                {STEP_HINTS[st]}
+                              </p>
+                            </div>
                           </li>
                         );
                       })}

@@ -210,12 +210,14 @@ export default function ProfilePage() {
           <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <UserAvatar
-                  preset={profile.avatar_preset}
-                  hasUpload={profile.has_avatar_upload}
-                  size={52}
-                  cacheKey={avatarVersion}
-                />
+                <div className="kp-avatar-wave shrink-0">
+                  <UserAvatar
+                    preset={profile.avatar_preset}
+                    hasUpload={profile.has_avatar_upload}
+                    size={56}
+                    cacheKey={avatarVersion}
+                  />
+                </div>
                 <div>
                   <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
                     Safety Profile

@@ -9,6 +9,7 @@ export type KitchenSceneState =
   | 'added_to_cart'
   | 'preview'
   | 'approved_placed'
+  | 'accepted'
   | 'preparing'
   | 'out_for_delivery'
   | 'delivered';
@@ -44,8 +45,13 @@ export const KITCHEN_SCENE_META: Record<
   },
   approved_placed: {
     title: 'Order Up!',
-    caption: 'Chef rings the service bell — approved order stamped to the kitchen.',
-    badge: 'PLACED',
+    caption: 'Chef rings the service bell — your approved order is in the kitchen.',
+    badge: 'Placed',
+  },
+  accepted: {
+    title: 'Chef Ties the Apron',
+    caption: 'Kitchen accepted your ticket and is getting stations ready.',
+    badge: 'Accepted',
   },
   preparing: {
     title: 'Tossing the Wok',
@@ -64,12 +70,18 @@ export const KITCHEN_SCENE_META: Record<
   },
 };
 
-function FullKitchenSvg({ state }: { state: KitchenSceneState }) {
+function FullKitchenSvg({
+  state,
+  wide = false,
+}: {
+  state: KitchenSceneState;
+  wide?: boolean;
+}) {
   const highFlame = state === 'preparing' || state === 'approved_placed';
   return (
     <svg
-      viewBox="0 0 1440 900"
-      preserveAspectRatio="xMinYMid slice"
+      viewBox={wide ? '0 105 1440 510' : '0 0 1440 900'}
+      preserveAspectRatio={wide ? 'xMidYMid slice' : 'xMinYMid slice'}
       className="h-full w-full"
       role="img"
       aria-label={KITCHEN_SCENE_META[state].caption}
@@ -336,9 +348,11 @@ function FullKitchenSvg({ state }: { state: KitchenSceneState }) {
           {/* Warm cheeks */}
           <ellipse cx="67" cy="103" rx="6" ry="3.5" fill="#e67f6e" opacity="0.55" />
           <ellipse cx="105" cy="103" rx="6" ry="3.5" fill="#e67f6e" opacity="0.55" />
-          {/* Eyes & Smile */}
-          <circle cx="75" cy="92" r="3.4" fill="#1b1917" />
-          <circle cx="97" cy="92" r="3.4" fill="#1b1917" />
+          {/* Eyes (gentle blink) & Smile */}
+          <g className="lk-blink" style={{ transformOrigin: '86px 92px' }}>
+            <circle cx="75" cy="92" r="3.4" fill="#1b1917" />
+            <circle cx="97" cy="92" r="3.4" fill="#1b1917" />
+          </g>
           <path d="M74 106 Q86 116 98 106" stroke="#1b1917" strokeWidth="2.6" strokeLinecap="round" fill="none" />
           {/* Classic Puffy Chef Toque Hat */}
           <path
@@ -441,6 +455,18 @@ function FullKitchenSvg({ state }: { state: KitchenSceneState }) {
         </g>
       )}
 
+      {state === 'accepted' && (
+        <g transform="translate(110, 492)">
+          {/* Fresh apron tie bow animation as chef gears up! */}
+          <g className="lk-bob">
+            <rect x="44" y="8" width="84" height="44" rx="6" fill="#1e5e39" stroke="#1b1917" strokeWidth="2.4" />
+            <path d="M62 24 C46 10 46 38 62 24 Z M110 24 C126 10 126 38 110 24 Z" fill="#f2b959" stroke="#1b1917" strokeWidth="2" />
+            <circle cx="86" cy="24" r="6" fill="#f2b959" stroke="#1b1917" strokeWidth="1.8" />
+            <path d="M84 30 L74 48 M88 30 L98 48" stroke="#f2b959" strokeWidth="4" strokeLinecap="round" />
+          </g>
+        </g>
+      )}
+
       {state === 'safety_check' && (
         <g transform="translate(30, 480)">
           {/* Blocked red allergen dropping into labelled bin */}
@@ -521,10 +547,16 @@ export function LivingKitchen({
   state,
   mode = 'compact',
   compact,
+  badgeOverride,
+  titleOverride,
+  captionOverride,
 }: {
   state: KitchenSceneState;
-  mode?: 'background' | 'compact';
+  mode?: 'background' | 'compact' | 'wide';
   compact?: boolean;
+  badgeOverride?: string;
+  titleOverride?: string;
+  captionOverride?: string;
 }) {
   const [reduced, setReduced] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
@@ -547,9 +579,48 @@ export function LivingKitchen({
     } catch {}
   }
 
-  const meta = KITCHEN_SCENE_META[state];
+  const baseMeta = KITCHEN_SCENE_META[state];
+  const meta = {
+    badge: badgeOverride ?? baseMeta.badge,
+    title: titleOverride ?? baseMeta.title,
+    caption: captionOverride ?? baseMeta.caption,
+  };
   const paused = reduced || tabHidden;
-  const resolvedMode = mode === 'background' ? 'background' : compact ? 'compact' : 'compact';
+  const resolvedMode =
+    mode === 'background' ? 'background' : mode === 'wide' ? 'wide' : compact ? 'compact' : 'compact';
+
+  if (resolvedMode === 'wide') {
+    return (
+      <section
+        aria-label={`Kitchen scene: ${meta.title}`}
+        data-kitchen-state={state}
+        data-kitchen-mode="wide"
+        data-paused={paused ? 'true' : 'false'}
+        className="lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm"
+      >
+        <div className="h-52 w-full overflow-hidden border-b border-[var(--border)] sm:h-64">
+          <FullKitchenSvg state={state} wide />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="min-w-0">
+            <span className="inline-block rounded bg-[var(--leaf)]/15 px-2.5 py-0.5 font-ticket text-xs font-bold uppercase tracking-wider text-[var(--leaf)]">
+              ● {meta.badge}
+            </span>
+            <h2 className="mt-1 font-display text-lg font-bold text-[var(--ink)]">{meta.title}</h2>
+            <p className="text-base text-[var(--ink-muted)]">{meta.caption}</p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={reduced}
+            onClick={toggleReduce}
+            className="shrink-0 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-1.5 font-ticket text-xs font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+          >
+            {reduced ? 'Resume animation' : 'Reduce animation'}
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (resolvedMode === 'background') {
     return (
@@ -581,8 +652,8 @@ export function LivingKitchen({
               {reduced ? 'Animate' : 'Reduce animation'}
             </button>
           </div>
-          <p className="text-[11px] font-semibold leading-tight text-[var(--ink)]">{meta.title}</p>
-          <p className="text-[10px] leading-snug text-[var(--ink-muted)]">{meta.caption}</p>
+          <p className="text-xs font-semibold leading-tight text-[var(--ink)]">{meta.title}</p>
+          <p className="text-[11px] leading-snug text-[var(--ink-muted)]">{meta.caption}</p>
         </div>
         {/* Mobile non-overlapping bottom-of-page bar shown cleanly without blocking chat or ticket */}
         <div className="relative z-10 mx-3 mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-2.5 py-1.5 backdrop-blur-md lg:hidden">
