@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { stripDishIds } from '@/lib/format-reply';
 
 function renderInline(line: string, keyPrefix: string): ReactNode[] {
-  const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|(?<![A-Za-z0-9])_[^_\n]+_(?![A-Za-z0-9])|`[^`]+`)/g);
   return tokens.map((tok, i) => {
     const key = `${keyPrefix}_${i}`;
     if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
@@ -14,7 +14,10 @@ function renderInline(line: string, keyPrefix: string): ReactNode[] {
         </strong>
       );
     }
-    if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+    if (
+      ((tok.startsWith('*') && tok.endsWith('*')) || (tok.startsWith('_') && tok.endsWith('_'))) &&
+      tok.length > 2
+    ) {
       return (
         <em key={key} className="italic">
           {tok.slice(1, -1)}

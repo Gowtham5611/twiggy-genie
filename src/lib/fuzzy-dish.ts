@@ -78,9 +78,19 @@ export function extractDishVocabulary(dishNames: string[]): string[] {
   return [...words];
 }
 
+function formatCityList(cities: string[]): string {
+  if (cities.length <= 1) return cities[0] ?? '';
+  if (cities.length === 2) return `${cities[0]} and ${cities[1]}`;
+  return `${cities.slice(0, -1).join(', ')}, and ${cities[cities.length - 1]}`;
+}
+
 export function analyzeMissingDishQuery(
   rawQuery: string,
   vocabulary: string[],
+  options?: {
+    city?: string;
+    availableCitiesByTerm?: Record<string, string[]>;
+  },
 ): MissingDishAnalysis {
   const tokens = rawQuery
     .toLowerCase()
@@ -124,10 +134,26 @@ export function analyzeMissingDishQuery(
   }
 
   const missingLabel = missingTerms.join(' ');
-  const note =
-    matchedTerms.length > 0
-      ? `We don't have ${missingLabel}. Showing safe ${matchedTerms.join(' ')} options instead.`
-      : `We don't have ${missingLabel}.`;
+  const citySuffix = options?.city ? ` in ${options.city}` : '';
+  const availableCities = [
+    ...new Set(
+      missingTerms.flatMap((t) => options?.availableCitiesByTerm?.[t] ?? []),
+    ),
+  ]
+    .filter((c) => c !== options?.city)
+    .sort();
+
+  let note: string;
+  if (matchedTerms.length > 0) {
+    note =
+      availableCities.length > 0
+        ? `We don't have ${missingLabel}${citySuffix} (it's available in ${formatCityList(availableCities)}). Showing safe ${matchedTerms.join(' ')} options instead.`
+        : `We don't have ${missingLabel}${citySuffix}. Showing safe ${matchedTerms.join(' ')} options instead.`;
+  } else if (availableCities.length > 0) {
+    note = `We don't have ${missingLabel}${citySuffix}, but it's available in ${formatCityList(availableCities)}.`;
+  } else {
+    note = `We don't have ${missingLabel}${citySuffix}.`;
+  }
 
   return { matchedTerms, missingTerms, note };
 }

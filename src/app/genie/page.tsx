@@ -8,6 +8,7 @@ import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
+import { formatOrderTicketCode } from '@/lib/format-reply';
 
 const SUGGESTION_CHIPS = [
   'Order something spicy under 300 in 30 minutes, no peanuts',
@@ -174,12 +175,23 @@ interface UsualSuggestion {
   blocked_reasons: string[];
 }
 
+interface ConversationSummary {
+  id: string;
+  title: string;
+  updatedAt?: string;
+  updated_at?: string;
+}
+
 export default function GeniePage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [approving, setApproving] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [liveTools, setLiveTools] = useState<ToolTraceEntry[]>([]);
   const [activeToolLabel, setActiveToolLabel] = useState<string | null>(null);
@@ -210,29 +222,50 @@ export default function GeniePage() {
     }
   }, []);
 
+  function syncUrlConvId(id: string | null) {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('c', id);
+    else url.searchParams.delete('c');
+    window.history.replaceState({}, '', url.toString());
+  }
+
+  async function loadConversation(targetId?: string | null) {
+    const qs = targetId ? `?conversation_id=${encodeURIComponent(targetId)}` : '';
+    const res = await fetch(`/api/chat${qs}`, { cache: 'no-store' });
+    if (res.status === 401) {
+      setUnauth(true);
+      return;
+    }
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message ?? 'Could not load Genie chat.');
+    setConversations(json.conversations ?? []);
+    const activeId = json.active_conversation_id ?? null;
+    setConversationId(activeId);
+    syncUrlConvId(activeId);
+    setMessages(json.messages ?? []);
+    setRestrictions(json.restrictions ?? null);
+    setCart(json.cart ?? null);
+    setPlacedOrder(null);
+    setError(null);
+    if (
+      json.restrictions?.pendingConfirmationId ||
+      json.restrictions?.pendingRequiresHighValueAck
+    ) {
+      setPendingPreview({
+        confirmation_id: json.restrictions.pendingConfirmationId,
+        requires_high_value_ack: Boolean(json.restrictions.pendingRequiresHighValueAck),
+        total: json.restrictions.pendingTotal ?? json.cart?.total ?? null,
+      });
+    } else {
+      setPendingPreview(null);
+    }
+  }
+
   useEffect(() => {
-    fetch('/api/chat')
-      .then(async (res) => {
-        if (res.status === 401) {
-          setUnauth(true);
-          return;
-        }
-        const json = await res.json();
-        setConversationId(json.active_conversation_id ?? null);
-        setMessages(json.messages ?? []);
-        setRestrictions(json.restrictions ?? null);
-        setCart(json.cart ?? null);
-        if (
-          json.restrictions?.pendingConfirmationId ||
-          json.restrictions?.pendingRequiresHighValueAck
-        ) {
-          setPendingPreview({
-            confirmation_id: json.restrictions.pendingConfirmationId,
-            requires_high_value_ack: Boolean(json.restrictions.pendingRequiresHighValueAck),
-            total: json.restrictions.pendingTotal ?? json.cart?.total ?? null,
-          });
-        }
-      })
+    const initialId =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('c') : null;
+    loadConversation(initialId)
       .catch(() => setError('Could not load Genie chat.'))
       .finally(() => setLoading(false));
 
@@ -249,16 +282,79 @@ export default function GeniePage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, activeToolLabel]);
 
-  function startNewTicket() {
-    setConversationId(null);
-    setMessages([]);
-    setRestrictions(null);
-    setPendingPreview(null);
-    setPlacedOrder(null);
+  async function startNewTicket() {
     setError(null);
     setLastFailedMsg(null);
     setRetryBlockedByMutation(false);
     setLiveTools([]);
+    try {
+      const res = await fetch('/api/chat/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New Kitchen Ticket' }),
+      });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not create new ticket.');
+      const created = json.conversation as ConversationSummary;
+      setConversations((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
+      setConversationId(created.id);
+      syncUrlConvId(created.id);
+      setMessages([]);
+      setRestrictions(null);
+      setPendingPreview(null);
+      setPlacedOrder(null);
+      setHistoryOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create a new ticket.');
+    }
+  }
+
+  async function handleRenameConversation(id: string) {
+    const title = renameDraft.trim();
+    if (!title) return;
+    try {
+      const res = await fetch(`/api/chat/conversations/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not rename ticket.');
+      setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: json.conversation.title } : c)));
+      setRenamingId(null);
+      setRenameDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not rename ticket.');
+    }
+  }
+
+  async function handleDeleteConversation(id: string) {
+    try {
+      const res = await fetch(`/api/chat/conversations/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not delete ticket.');
+      const remaining = conversations.filter((c) => c.id !== id);
+      setConversations(remaining);
+      if (conversationId === id) {
+        if (remaining[0]) {
+          await loadConversation(remaining[0].id);
+        } else {
+          setConversationId(null);
+          syncUrlConvId(null);
+          setMessages([]);
+          setRestrictions(null);
+          setPendingPreview(null);
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete ticket.');
+    }
   }
 
   function toggleTool(key: string) {
@@ -571,7 +667,15 @@ export default function GeniePage() {
                   Connected via /mcp · Approval enforced in code
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={historyOpen}
+                  onClick={() => setHistoryOpen((v) => !v)}
+                  className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)]"
+                >
+                  Tickets ({conversations.length})
+                </button>
                 <button
                   type="button"
                   aria-pressed={quickMode}
@@ -586,13 +690,91 @@ export default function GeniePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={startNewTicket}
+                  onClick={() => void startNewTicket()}
                   className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--paper)]"
                 >
                   + New ticket
                 </button>
               </div>
             </div>
+
+            {historyOpen && (
+              <div className="max-h-56 overflow-y-auto border-b border-[var(--border)] bg-[var(--paper)] px-4 py-2 font-ticket text-xs">
+                {conversations.length === 0 ? (
+                  <p className="py-1 text-[var(--ink-muted)]">No saved tickets yet.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {conversations.map((c) => (
+                      <li
+                        key={c.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded border px-2.5 py-1.5 ${
+                          c.id === conversationId
+                            ? 'border-[var(--leaf)] bg-[var(--leaf)]/10'
+                            : 'border-[var(--border)] bg-[var(--paper-elevated)]'
+                        }`}
+                      >
+                        {renamingId === c.id ? (
+                          <div className="flex flex-1 items-center gap-1.5">
+                            <input
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-0.5 text-xs"
+                              placeholder="Ticket name…"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleRenameConversation(c.id)}
+                              className="rounded bg-[var(--ink)] px-2 py-0.5 text-[10px] text-[var(--paper)]"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRenamingId(null)}
+                              className="text-[10px] text-[var(--ink-muted)]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHistoryOpen(false);
+                                void loadConversation(c.id);
+                              }}
+                              className="min-w-0 flex-1 truncate text-left font-medium hover:underline"
+                            >
+                              {c.title}
+                            </button>
+                            <div className="flex shrink-0 items-center gap-2 text-[10px]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenamingId(c.id);
+                                  setRenameDraft(c.title);
+                                }}
+                                className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              >
+                                Rename
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteConversation(c.id)}
+                                className="text-[var(--chilli)] hover:underline"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {hasSticky && (
               <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--leaf)]/10 px-4 py-2 font-ticket text-xs">
@@ -1070,8 +1252,8 @@ export default function GeniePage() {
                   <p className="text-[var(--ink-muted)]">
                     ₹{placedOrder.total} · ETA ~{placedOrder.eta_minutes}m
                   </p>
-                  <p className="mt-1 break-all text-[10px] text-[var(--ink-muted)]">
-                    Order ID: {placedOrder.id}
+                  <p className="mt-1 text-[10px] text-[var(--ink-muted)]">
+                    Ticket {formatOrderTicketCode(placedOrder.id)}
                   </p>
                 </div>
               )}

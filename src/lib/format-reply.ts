@@ -9,9 +9,14 @@ export function stripDishIds(text: string): string {
     .replace(/\(\s*(?:dish_id\s*=\s*|id\s*:\s*)?[DR]\d{3,4}\s*\)/gi, '')
     .replace(/\[\s*(?:dish_id\s*=\s*|id\s*:\s*)?[DR]\d{3,4}\s*\]/gi, '')
     .replace(/\b(?:dish_id\s*=\s*|id\s*:\s*)[DR]\d{3,4}\b/gi, '')
-    .replace(/\b[DR]\d{4}\b/g, '')
+    .replace(/\b[DR]\d{3,4}\b/g, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+([.,!?;:])/g, '$1')
     .replace(/^\s+/gm, (m) => m)
     .trim();
+}
+
+export function formatOrderTicketCode(orderId: string): string {
+  const compact = String(orderId ?? '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+  return compact ? `#${compact}` : '#ORDER';
 }

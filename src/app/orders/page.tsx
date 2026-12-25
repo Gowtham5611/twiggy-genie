@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Navbar } from '@/components/Navbar';
+import { formatOrderTicketCode } from '@/lib/format-reply';
 
 const PASS_STATES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
 
@@ -174,7 +175,8 @@ export default function OrdersPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="text-[11px] text-[var(--ink-muted)]">
-                        {order.id} {isLive && <span className="ml-2 text-[var(--leaf)]">● LIVE SSE</span>}
+                        Ticket {formatOrderTicketCode(order.id)}{' '}
+                        {isLive && <span className="ml-2 text-[var(--leaf)]">● LIVE SSE</span>}
                       </p>
                       <h2 className="font-display text-xl font-bold">{order.restaurant_name}</h2>
                       <p className="text-xs text-[var(--ink-muted)]">{order.delivery_address}</p>
@@ -249,13 +251,23 @@ export default function OrdersPage() {
                   </ul>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--border)] pt-3 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(order.id)}
-                      className="rounded border border-[var(--border)] px-3 py-1 hover:border-[var(--ink)]"
-                    >
-                      {isLive ? 'Streaming live…' : 'Track live'}
-                    </button>
+                    {order.status === 'DELIVERED' ? (
+                      <span className="rounded bg-[var(--leaf)]/15 px-3 py-1 font-semibold text-[var(--leaf)]">
+                        ✓ Delivered
+                      </span>
+                    ) : order.status === 'CANCELLED' ? (
+                      <span className="rounded bg-[var(--chilli)]/15 px-3 py-1 font-semibold text-[var(--chilli)]">
+                        Cancelled
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(order.id)}
+                        className="rounded border border-[var(--border)] px-3 py-1 hover:border-[var(--ink)]"
+                      >
+                        {isLive ? 'Streaming live…' : 'Track live'}
+                      </button>
+                    )}
                     {cancellable && (
                       <button
                         type="button"

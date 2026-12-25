@@ -104,6 +104,29 @@ const TOOL_LABELS: Record<string, string> = {
  * System prompt intentionally contains ZERO restaurant names, dish names, or
  * descriptions. All catalog text comes strictly from untrusted tool output data.
  */
+/**
+ * Cleans old conversations before sending them to any LLM provider:
+ * drops empty/whitespace messages and coalesces consecutive same-role entries
+ * so unanswered user turns from prior errors never break alternating-role APIs.
+ */
+export function sanitizeModelMessages(
+  rows: Array<{ role: string; content: string }>,
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const result: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const row of rows) {
+    const content = typeof row.content === 'string' ? row.content.trim() : '';
+    if (!content) continue;
+    const role: 'user' | 'assistant' = row.role === 'assistant' ? 'assistant' : 'user';
+    const prev = result[result.length - 1];
+    if (prev && prev.role === role) {
+      prev.content = `${prev.content}\n\n${content}`;
+    } else {
+      result.push({ role, content });
+    }
+  }
+  return result;
+}
+
 export function formatCartSummaryForPrompt(cart: unknown): string {
   const c = cart as {
     restaurant?: { id?: string; name?: string; eta_minutes?: number } | null;
@@ -626,12 +649,10 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     });
   }
 
-  // 4. Load recent conversation history
+  // 4. Load recent conversation history & sanitize unanswered/empty turns
   const historyRows = await getConversationMessages(params.user.id, conv.id);
-  const modelMessages: ModelMessage[] = historyRows.slice(-16).map((m) => ({
-    role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-    content: m.content,
-  }));
+  const modelMessages: ModelMessage[] = sanitizeModelMessages(historyRows.slice(-16));
+  console.info(`[genie-step] conv=${conv.id} step=history_loaded count=${modelMessages.length} ms=${Date.now() - startedAt}`);
 
   // 5. Connect to our own /mcp server as a real MCP client with the user's bearer token
   emit({ type: 'status', label: 'Connecting to MCP…' });

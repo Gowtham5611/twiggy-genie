@@ -125,7 +125,7 @@ export default function RestaurantPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-ticket text-xs uppercase tracking-widest text-[var(--ink-muted)]">
-                    {restaurant.id} · {restaurant.city} · {restaurant.cuisine}
+                    {restaurant.city} · {restaurant.cuisine}
                   </p>
                   <h1 className="mt-1 font-display text-3xl font-bold">{restaurant.name}</h1>
                   <p className="mt-1 text-sm text-[var(--ink-muted)]">
@@ -254,7 +254,7 @@ export default function RestaurantPage() {
 
                     <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2">
                       <span className="text-[10px] text-[var(--ink-muted)]">
-                        {dish.dish_id} · ★ {dish.rating.toFixed(1)} · {dish.prep_minutes}m prep
+                        ★ {dish.rating.toFixed(1)} · {dish.prep_minutes}m prep
                       </span>
                       <button
                         type="button"

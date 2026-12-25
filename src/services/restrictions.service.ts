@@ -230,7 +230,40 @@ export async function listUserConversations(userId: string) {
     .from(conversations)
     .where(eq(conversations.userId, userId))
     .orderBy(desc(conversations.updatedAt))
-    .limit(20);
+    .limit(30);
+}
+
+export async function renameUserConversation(
+  userId: string,
+  conversationId: string,
+  rawTitle: string,
+) {
+  const title = rawTitle.trim().slice(0, 80);
+  if (!title) {
+    throw new AppError('INVALID_TITLE', 'Conversation title cannot be empty.', 400);
+  }
+  const db = getDb();
+  const [updated] = await db
+    .update(conversations)
+    .set({ title, updatedAt: new Date() })
+    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+    .returning();
+  if (!updated) {
+    throw new AppError('CONVERSATION_NOT_FOUND', 'Conversation not found.', 404);
+  }
+  return updated;
+}
+
+export async function deleteUserConversation(userId: string, conversationId: string) {
+  const db = getDb();
+  const [deleted] = await db
+    .delete(conversations)
+    .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+    .returning();
+  if (!deleted) {
+    throw new AppError('CONVERSATION_NOT_FOUND', 'Conversation not found.', 404);
+  }
+  return deleted;
 }
 
 export async function getConversationMessages(userId: string, conversationId: string) {

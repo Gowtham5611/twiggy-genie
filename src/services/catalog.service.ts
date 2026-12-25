@@ -355,18 +355,42 @@ export async function searchRestaurants(
       .from(dishes)
       .where(inArray(dishes.restaurantId, restIds));
     const vocab = extractDishVocabulary(cityDishNames.map((d) => d.name));
-    const analysis = analyzeMissingDishQuery(input.query!, vocab);
+    const initialAnalysis = analyzeMissingDishQuery(input.query!, vocab, { city: origin.city });
+
+    // For any missing term (e.g. "biryani" in Bengaluru/Pune/Delhi), check which other
+    // cities actually serve it so the reply can name them honestly.
+    const availableCitiesByTerm: Record<string, string[]> = {};
+    if (initialAnalysis.missingTerms.length > 0) {
+      const allDishesAcrossCities = await db
+        .select({ city: restaurants.city, name: dishes.name })
+        .from(dishes)
+        .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id));
+      for (const term of initialAnalysis.missingTerms) {
+        const cities = new Set<string>();
+        for (const row of allDishesAcrossCities) {
+          if (row.city !== origin.city && row.name.toLowerCase().includes(term)) {
+            cities.add(row.city);
+          }
+        }
+        if (cities.size > 0) availableCitiesByTerm[term] = [...cities].sort();
+      }
+    }
+
+    const analysis =
+      Object.keys(availableCitiesByTerm).length > 0
+        ? analyzeMissingDishQuery(input.query!, vocab, {
+            city: origin.city,
+            availableCitiesByTerm,
+          })
+        : initialAnalysis;
+
     if (analysis.matchedTerms.length > 0) {
       const fuzzyItems = await runSearchPass(appliedMinSpice ?? undefined, analysis.matchedTerms);
       if (fuzzyItems.length > 0) {
         items = fuzzyItems;
-        if (analysis.note) {
-          note = note ? `${note} ${analysis.note}` : analysis.note;
-        }
-      } else if (analysis.note) {
-        note = note ? `${note} ${analysis.note}` : analysis.note;
       }
-    } else if (analysis.note) {
+    }
+    if (analysis.note) {
       note = note ? `${note} ${analysis.note}` : analysis.note;
     }
   }
