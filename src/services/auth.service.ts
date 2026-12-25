@@ -81,6 +81,8 @@ export interface PublicUser {
   diet: Diet;
   allergens: string[];
   default_budget: number | null;
+  avatar_preset: string | null;
+  has_avatar_upload: boolean;
   is_eval_user: boolean;
 }
 
@@ -96,6 +98,8 @@ export function toPublicUser(user: UserRow): PublicUser {
     diet: user.diet,
     allergens: user.allergens,
     default_budget: user.defaultBudget,
+    avatar_preset: user.avatarPreset ?? 'chef',
+    has_avatar_upload: Boolean(user.avatarDataUrl),
     is_eval_user: user.isEvalUser,
   };
 }

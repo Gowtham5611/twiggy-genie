@@ -69,7 +69,8 @@ All three layers share **one domain service layer** and **one code-enforced safe
 | **M1 — Auth & Profile** | Sign up, log in, log out, profile (address, diet, allergens, default budget), per-user isolation | **Done** | `bcryptjs` (rejects >72 UTF-8 bytes), SHA-256 token hashes, expiring/revocable tokens |
 | **M2 — Commerce API** | Search (cuisine, veg/jain, price, rating, ETA, spice 0–5), menus, carts, lifecycle simulator, closed-restaurant block | **Done** | 120 restaurants, 3,000 dishes on Neon PostgreSQL 18.7; timestamp-derived 5-state lifecycle |
 | **M3 — MCP Server** | Remote stateless Streamable HTTP `/mcp`, 8 exact typed tools, bearer auth, single-use `confirmation_id` | **Done** | Verified live via `npm run test:mcp` and `scripts/test-mcp-15-hidden.ts` (`15/15` passing) |
-| **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done (Fallback live)** | Chain: Gemini → Groq → OpenRouter free → Cloudflare Workers AI (`45s` total budget, `401`/`429` cooldowns) → **Quick Mode (no AI)** over `/mcp`. Primary Gemini `AQ.` key currently `401`; Groq & Quick Mode verified live |
+| **M4 — Genie Agent** | Natural-language ordering over `/mcp`, multi-turn edits, one clarifying question, preview & wait for `"yes"` | **Done (Fallback live)** | Chain: Groq (`openai/gpt-oss-120b`, `HTTP 200`, `4/100` RPD left at last check) → OpenRouter (`openrouter/free`, `HTTP 200 OK`) → Gemini (`gemini-3.5-flash-lite`, `HTTP 401 UNAUTHENTICATED / ACCESS_TOKEN_TYPE_UNSUPPORTED`) → Cloudflare (`NO_KEY`) → **Quick Mode (no AI)** over `/mcp`. `40s` hard budget (`10s` Quick reserve) |
+| **Living Kitchen & Ticket History (`living-kitchen` branch)** | Persistent DB conversation CRUD, sanitized old chats, cross-city missing dishes, 9-state SVG kitchen scene, preset/uploaded private avatars | **Preview (awaiting merge)** | 9 real-state inline SVG scenes shared on `/genie` & `/orders`; 6 SVG avatar presets + owner-only magic-byte validated JPG/PNG/WebP uploads (`0004_add_user_avatar.sql`). Light/dark screenshots in `docs/screenshots/living-kitchen/` |
 | **M5 — Guardrails** | Allergens (synonyms + name-implied + missing = unsafe), diet (incl. egg exclusion for veg/jain), >₹2,000 gate, injection defense | **Done** | Triple-enforced in `add_to_cart`, `preview_order`, and `place_order`; zero hardcoded restaurant IDs/intents |
 | **M6 — Evals** | End-to-end runner across all 40 intents reporting success, violations, tool calls, latency, tokens, cost | **Done** | **v1:** `37/40` (1 budget violation) → **v2:** `37/40` (0 violations) → **v3 Strict:** `35/40` (1 strict check fail on #5, 0 safety violations; see below) |
 | **Good to have** | Streaming tool trace, preference memory (`Your usual`), live SSE tracking (`/orders`) | **Done** | All live |
@@ -409,17 +410,16 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 
 ## Tests
 
-| Suite | Command | Result (23 Dec 2026) |
+| Suite | Command | Result (25 Dec 2026, `living-kitchen`) |
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
-| Unit tests (11 files) | `npx vitest run tests/unit` | **79 / 79 passed** (incl. P0 `18/18` + Option 1 Devanagari/`rashes`/`also` `8/8`) |
-| Live Neon integration tests (8 files) | `npx vitest run tests/integration` | **11 / 11 passed** (`order-traps` 4, `usual` 1, `group-order` 1, `llm-down` 1, `cache-isolation` 1, `p0-eta-enforcement` 1, `address-eta` 1, `groq-fallback` 1) |
-| GitHub Actions CI | `.github/workflows/ci.yml` | **Green** on `718379d`, `ce10368`, and `c40e6b5` |
+| Unit tests (18 files) | `npx vitest run tests/unit` | **108 / 108 passed** (incl. avatar magic-byte validation, Part A fixes, fuzzy dish, 4-provider chain, Hinglish) |
+| Live Neon integration tests | `npx vitest run tests/integration` | **`avatar-isolation` (1), `cache-isolation` (1), `order-traps` (4): 6 / 6 passed** (`living-kitchen`); all 9 prior files (`14/14`) passed on `main` |
 | Live MCP E2E | `npm run test:mcp` | **Passed** (exit `0`, 8/8 checks) |
 | 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** (`23s`, exit `0`) |
-| Mobile `380×844` + Desktop `1280×800` UI | `npx tsx scripts/verify-ui-redesign.ts` | **Passed** live (Judge Mode + CartSheet order + `/orders` + 10 screenshots in `docs/screenshots/`, zero h-scroll) |
-| Lighthouse mobile (`13.9.1`, live `/`) | `npx lighthouse` | **Perf `91` · A11y `96` · Best Practices `100` · SEO `100`** (`FCP 0.9s`, `LCP 0.9s`, `CLS 0`, `TBT 390ms`) |
-| Production build | `npm run build` | **41 routes compiled, 0 errors** (incl. `/api/judge` & `/manifest.webmanifest`) |
+| Playwright (`380×844` + `1280×800`, light & dark) | `docs/screenshots/living-kitchen/` | **0 horizontal overflow, 0 console errors** (`/genie`, `/orders`, `/profile`, all 9 Living Kitchen scenes) |
+| Lighthouse mobile (`next start`, `/genie`) | `npx lighthouse` | **Perf `66` · A11y `100` · Best Practices `96` · SEO `100`** (`FCP 1.0s`, `LCP 3.8s`, `CLS 0.056`, `TBT 1,000ms` — below `85+` target on heavy client chat page; `/` scored `94` on Vercel CDN at `b752c5f`) |
+| Production build | `npm run build` | **43 routes compiled, 0 errors** (incl. `/api/auth/avatar` & `/api/chat/conversations*`) |
 | Study & Interview Guide | [`STUDY.md`](./STUDY.md) | Key flows + 20 interview questions with answers |
 
 ---

@@ -5,10 +5,17 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
+import { LivingKitchen, type KitchenSceneState } from '@/components/LivingKitchen';
 import { Navbar } from '@/components/Navbar';
+import { UserAvatar } from '@/components/UserAvatar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
-import { formatOrderTicketCode } from '@/lib/format-reply';
+import { extractDishCards } from '@/lib/dish-cards';
+import {
+  formatOrderTicketCode,
+  redactConfirmationIds,
+  summarizeToolCall,
+} from '@/lib/format-reply';
 
 const SUGGESTION_CHIPS = [
   'Order something spicy under 300 in 30 minutes, no peanuts',
@@ -54,42 +61,6 @@ function extractLimitConflict(trace?: ToolTraceEntry[] | null): LimitConflict | 
   }
   if (!hasEta && !hasBudget) return null;
   return { hasEta, hasBudget, alternatives };
-}
-
-function extractDishCards(trace?: ToolTraceEntry[] | null) {
-  if (!trace || trace.length === 0) return [];
-  const seen = new Set<string>();
-  const cards: Array<{
-    dish_id: string;
-    name: string;
-    price: number;
-    veg_type: string;
-    spice_level: number;
-    safety_status: string;
-    cuisine?: string;
-  }> = [];
-  for (const t of trace) {
-    if (t.isError) continue;
-    const out = t.output as Record<string, any> | null;
-    if (t.tool === 'search_restaurants' && Array.isArray(out?.restaurants)) {
-      for (const r of out.restaurants.slice(0, 3)) {
-        for (const d of (r.top_dishes ?? []).slice(0, 2)) {
-          if (seen.has(d.dish_id)) continue;
-          seen.add(d.dish_id);
-          cards.push({ ...d, cuisine: r.cuisine });
-          if (cards.length >= 4) return cards;
-        }
-      }
-    } else if (t.tool === 'get_menu' && Array.isArray(out?.menu)) {
-      for (const d of out.menu.slice(0, 4)) {
-        if (seen.has(d.dish_id)) continue;
-        seen.add(d.dish_id);
-        cards.push({ ...d, cuisine: out.restaurant?.cuisine });
-        if (cards.length >= 4) return cards;
-      }
-    }
-  }
-  return cards;
 }
 
 interface ToolTraceEntry {
@@ -200,6 +171,8 @@ export default function GeniePage() {
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [usuals, setUsuals] = useState<UsualSuggestion[]>([]);
+  const [userAvatar, setUserAvatar] = useState<{ preset?: string | null; hasUpload?: boolean }>({});
+  const [userDiet, setUserDiet] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [inputSource, setInputSource] = useState<'text' | 'voice'>('text');
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
@@ -274,6 +247,20 @@ export default function GeniePage() {
         if (!res.ok) return;
         const json = await res.json();
         setUsuals(json.usuals ?? []);
+      })
+      .catch(() => {});
+
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.user) {
+          setUserAvatar({
+            preset: json.user.avatar_preset,
+            hasUpload: json.user.has_avatar_upload,
+          });
+          setUserDiet(typeof json.user.diet === 'string' ? json.user.diet : null);
+        }
       })
       .catch(() => {});
   }, []);
@@ -624,6 +611,23 @@ export default function GeniePage() {
       restrictions.maxBudget !== null ||
       (restrictions.maxEtaMinutes !== null && restrictions.maxEtaMinutes !== undefined));
 
+  const lastTool = liveTools[liveTools.length - 1];
+  const genieKitchenState: KitchenSceneState = placedOrder
+    ? 'approved_placed'
+    : activeToolLabel && /search|menu|restaurant/i.test(activeToolLabel)
+      ? 'searching'
+      : activeToolLabel && /safety|check/i.test(activeToolLabel)
+        ? 'safety_check'
+        : activeToolLabel && /updating|cart/i.test(activeToolLabel)
+          ? 'added_to_cart'
+          : lastTool?.isError
+            ? 'safety_check'
+            : pendingPreview
+              ? 'preview'
+              : cart && cart.items.length > 0
+                ? 'added_to_cart'
+                : 'idle';
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
@@ -657,7 +661,10 @@ export default function GeniePage() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-6">
+          <div className="min-w-0 lg:col-span-2">
+            <LivingKitchen state={genieKitchenState} compact />
+          </div>
           {/* Left: Streaming Genie Chat */}
           <section className="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
@@ -924,19 +931,27 @@ export default function GeniePage() {
                               </span>
                             </button>
                             {open && (
-                              <div className="border-t border-[var(--border)] p-2 text-[10px]">
-                                <p className="mb-1 font-semibold uppercase text-[var(--ink-muted)]">
-                                  Input
+                              <div className="border-t border-[var(--border)] p-2 text-[11px]">
+                                <p className="text-[var(--ink)]">
+                                  {summarizeToolCall(t.tool, t.input, t.output, t.isError)}
                                 </p>
-                                <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-[var(--paper-elevated)] p-2">
-                                  {JSON.stringify(t.input, null, 2)}
-                                </pre>
-                                <p className="mb-1 mt-2 font-semibold uppercase text-[var(--ink-muted)]">
-                                  Output
-                                </p>
-                                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[var(--paper-elevated)] p-2">
-                                  {JSON.stringify(t.output, null, 2)}
-                                </pre>
+                                <details className="mt-2 rounded border border-[var(--border)] bg-[var(--paper-elevated)] p-1.5 text-[10px]">
+                                  <summary className="cursor-pointer select-none font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                                    Developer details
+                                  </summary>
+                                  <p className="mb-1 mt-1.5 font-semibold uppercase text-[var(--ink-muted)]">
+                                    Input
+                                  </p>
+                                  <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-[var(--paper)] p-2">
+                                    {JSON.stringify(redactConfirmationIds(t.input), null, 2)}
+                                  </pre>
+                                  <p className="mb-1 mt-2 font-semibold uppercase text-[var(--ink-muted)]">
+                                    Output
+                                  </p>
+                                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[var(--paper)] p-2">
+                                    {JSON.stringify(redactConfirmationIds(t.output), null, 2)}
+                                  </pre>
+                                </details>
                               </div>
                             )}
                           </div>
@@ -946,18 +961,27 @@ export default function GeniePage() {
                   )}
 
                   {(m.role === 'user' || m.content) && (
-                    <div
-                      className={`max-w-[90%] min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
-                        m.role === 'user'
-                          ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
-                          : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
-                      }`}
-                    >
-                      {m.role === 'assistant' ? (
-                        <ChatMarkdown text={m.content} />
-                      ) : (
-                        m.content
+                    <div className={`flex max-w-[92%] items-end gap-2 ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                      {m.role === 'user' && (
+                        <UserAvatar
+                          preset={userAvatar.preset}
+                          hasUpload={userAvatar.hasUpload}
+                          size={24}
+                        />
                       )}
+                      <div
+                        className={`min-w-0 break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
+                          m.role === 'user'
+                            ? 'whitespace-pre-wrap bg-[var(--ink)] text-[var(--paper)]'
+                            : 'border border-[var(--border)] bg-[var(--paper)] text-[var(--ink)]'
+                        }`}
+                      >
+                        {m.role === 'assistant' ? (
+                          <ChatMarkdown text={m.content} />
+                        ) : (
+                          m.content
+                        )}
+                      </div>
                     </div>
                   )}
                   {m.role === 'assistant' && (() => {
@@ -1006,7 +1030,7 @@ export default function GeniePage() {
                     );
                   })()}
                   {m.role === 'assistant' && (() => {
-                    const dishCards = extractDishCards(m.tool_trace);
+                    const dishCards = extractDishCards(m.tool_trace, restrictions?.overrideDiet ?? userDiet);
                     if (dishCards.length === 0) return null;
                     return (
                       <div className="mt-2 grid w-full max-w-[92%] gap-2 sm:grid-cols-2">

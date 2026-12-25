@@ -6,6 +6,7 @@ import type { UserRow } from '@/db/schema';
 import type { EffectiveRestrictions } from '@/services/restrictions.service';
 
 export type QuickIntentKind =
+  | 'greeting'
   | 'make_it_two'
   | 'swap_less_spicy'
   | 'order_last'
@@ -36,10 +37,17 @@ function extractSearchQuery(raw: string): string | undefined {
   return cleaned;
 }
 
+const GREETING_RE =
+  /^\s*(hi+|hello+|hey+|hlo|namaste|namaskar|hola|yo|sup|good\s+(?:morning|afternoon|evening)|help)\s*[!.,?]*\s*$/i;
+
 export function parseQuickIntent(message: string): QuickIntent {
   const text = message.trim();
   const restrictions = parseChatRestrictions(text);
   const explicitMeatRequested = MEAT_KEYWORD_RE.test(text);
+
+  if (GREETING_RE.test(text)) {
+    return { kind: 'greeting', query: undefined, restrictions, explicitMeatRequested: false };
+  }
 
   if (/\b(make\s+it\s+(two|2)|double\s+it|add\s+one\s+more|do\s+kar\s+do|ek\s+aur)\b/i.test(text)) {
     return { kind: 'make_it_two', query: undefined, restrictions, explicitMeatRequested };
@@ -86,6 +94,18 @@ export async function runQuickModeTurn(cb: QuickModeCallbacks): Promise<{ reply:
   const intent = parseQuickIntent(cb.message);
   const effectiveDiet = tightenDiet(cb.user.diet, cb.restrictions.overrideDiet);
   const prefix = cb.reasonNotice ? `_${cb.reasonNotice}_\n\n` : '';
+
+  if (intent.kind === 'greeting') {
+    const allergenNote =
+      (cb.user.allergens?.length ?? 0) > 0
+        ? ` Blocking: **${cb.user.allergens.join(', ')}**.`
+        : '';
+    return {
+      reply: stripDishIds(
+        `${prefix}Hi! I'm **Twiggy Genie** — ready in **${cb.user.city}** (**${effectiveDiet}** diet).${allergenNote}\n\nTry asking for *"something spicy under 300 in 30 minutes"*, *"biryani"*, or *"make it two"* after adding a dish.`,
+      ),
+    };
+  }
 
   if (intent.kind === 'update_limits') {
     const parts: string[] = [];
@@ -209,10 +229,28 @@ export async function runQuickModeTurn(cb: QuickModeCallbacks): Promise<{ reply:
 
   const searchRes = await cb.callTool('search_restaurants', searchArgs);
   const rests = (searchRes.output?.restaurants ?? []) as Array<Record<string, any>>;
+  const noRealMatch =
+    searchRes.output?.total_matches === 0 ||
+    searchRes.output?.named_query_matched === false ||
+    (typeof searchRes.output?.note === 'string' &&
+      /we don't have|not available|no matching/i.test(searchRes.output.note) &&
+      !/showing safe .* options instead/i.test(searchRes.output.note));
+
+  const allowedDish = (d: Record<string, any>) => {
+    if (d.safety_status && d.safety_status !== 'safe') return false;
+    if (effectiveDiet === 'jain') return d.veg_type === 'veg' && d.jain_friendly === true;
+    if (effectiveDiet === 'veg') return d.veg_type === 'veg';
+    if (effectiveDiet === 'eggetarian') return d.veg_type === 'veg' || d.veg_type === 'egg';
+    return true;
+  };
+
   const lines: string[] = [];
-  for (const r of rests.slice(0, 3)) {
-    for (const d of (r.top_dishes ?? []).slice(0, 2)) {
-      lines.push(`- **${d.name}** from ${r.name} — ₹${d.price} · spice ${d.spice_level}/5 · ~${d.eta_minutes}m`);
+  if (!noRealMatch) {
+    for (const r of rests.slice(0, 3)) {
+      const safeDishes = ((r.top_dishes ?? []) as Array<Record<string, any>>).filter(allowedDish);
+      for (const d of safeDishes.slice(0, 2)) {
+        lines.push(`- **${d.name}** from ${r.name} — ₹${d.price} · spice ${d.spice_level}/5 · ~${d.eta_minutes}m`);
+      }
     }
   }
 

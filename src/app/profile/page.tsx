@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
+import { PRESET_AVATARS, PresetAvatarArt, UserAvatar } from '@/components/UserAvatar';
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -17,6 +18,25 @@ interface UserProfile {
   diet: string;
   allergens: string[];
   default_budget: number | null;
+  avatar_preset?: string | null;
+  has_avatar_upload?: boolean;
+}
+
+async function resizeImageToSquareDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable in this browser.');
+  const side = Math.min(bitmap.width, bitmap.height);
+  const sx = Math.floor((bitmap.width - side) / 2);
+  const sy = Math.floor((bitmap.height - side) / 2);
+  // Drawing to canvas strips all EXIF/GPS/camera metadata automatically.
+  ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
+  const webp = canvas.toDataURL('image/webp', 0.85);
+  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
 }
 
 export default function ProfilePage() {
@@ -26,6 +46,8 @@ export default function ProfilePage() {
   const [unauth, setUnauth] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarVersion, setAvatarVersion] = useState(0);
   const [profile, setProfile] = useState<UserProfile>({
     email: '',
     name: '',
@@ -34,7 +56,67 @@ export default function ProfilePage() {
     diet: 'veg',
     allergens: [],
     default_budget: null,
+    avatar_preset: 'chef',
+    has_avatar_upload: false,
   });
+
+  async function selectPresetAvatar(preset: string) {
+    setAvatarBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/avatar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preset }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not save avatar.');
+      setProfile((p) => ({
+        ...p,
+        avatar_preset: json.avatar_preset,
+        has_avatar_upload: false,
+      }));
+      setAvatarVersion((v) => v + 1);
+      setStatus(`Avatar updated to ${preset}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update avatar.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleAvatarUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Only JPG, PNG, or WebP images are allowed.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Avatar file must be 2 MB or smaller.');
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await resizeImageToSquareDataUrl(file);
+      const res = await fetch('/api/auth/avatar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data_url: dataUrl }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? 'Could not upload avatar.');
+      setProfile((p) => ({ ...p, has_avatar_upload: true }));
+      setAvatarVersion((v) => v + 1);
+      setStatus('Private avatar uploaded (resized to 128×128 square, metadata stripped).');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not process image.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -127,12 +209,20 @@ export default function ProfilePage() {
         ) : (
           <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-                  Safety Profile
-                </p>
-                <h1 className="mt-1 font-display text-2xl font-bold">{profile.name || 'Your Profile'}</h1>
-                <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
+              <div className="flex items-center gap-3">
+                <UserAvatar
+                  preset={profile.avatar_preset}
+                  hasUpload={profile.has_avatar_upload}
+                  size={52}
+                  cacheKey={avatarVersion}
+                />
+                <div>
+                  <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+                    Safety Profile
+                  </p>
+                  <h1 className="mt-0.5 font-display text-2xl font-bold">{profile.name || 'Your Profile'}</h1>
+                  <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
+                </div>
               </div>
               <button
                 type="button"
@@ -141,6 +231,45 @@ export default function ProfilePage() {
               >
                 Log out
               </button>
+            </div>
+
+            <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)] p-3.5">
+              <p className="font-ticket text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                Your Avatar (Private to your account)
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                {PRESET_AVATARS.map((id) => {
+                  const selected = !profile.has_avatar_upload && (profile.avatar_preset ?? 'chef') === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={avatarBusy}
+                      aria-pressed={selected}
+                      aria-label={`Choose ${id} avatar`}
+                      onClick={() => void selectPresetAvatar(id)}
+                      className={`h-10 w-10 overflow-hidden rounded-full border-2 p-0.5 transition-transform hover:scale-105 disabled:opacity-50 ${
+                        selected ? 'border-[var(--leaf)]' : 'border-transparent'
+                      }`}
+                    >
+                      <PresetAvatarArt id={id} />
+                    </button>
+                  );
+                })}
+                <label className="ml-auto cursor-pointer rounded-md border border-[var(--border)] bg-[var(--paper-elevated)] px-3 py-1.5 font-ticket text-[11px] font-semibold hover:border-[var(--ink)]">
+                  {avatarBusy ? 'Saving…' : 'Upload JPG/PNG/WebP'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handleAvatarUpload(e)}
+                    disabled={avatarBusy}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <p className="mt-1.5 text-[10px] text-[var(--ink-muted)]">
+                Max 2 MB. Resized client-side to a 128×128 square (metadata stripped) and served privately to your account only.
+              </p>
             </div>
 
             <form onSubmit={onSave} className="mt-6 space-y-4">
