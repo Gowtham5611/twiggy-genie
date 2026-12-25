@@ -18,7 +18,7 @@ describe('1. Reliability: 4-provider chain, budget, cooldowns', () => {
     resetProviderCooldowns();
   });
 
-  it('orders providers Gemini -> Groq -> OpenRouter -> Cloudflare and skips missing keys', () => {
+  it('orders providers Groq -> OpenRouter -> Gemini -> Cloudflare and skips missing keys', () => {
     const all = buildProviderChain({
       GOOGLE_GENERATIVE_AI_API_KEY: 'test-g',
       GROQ_API_KEY: 'test-q',
@@ -26,8 +26,8 @@ describe('1. Reliability: 4-provider chain, budget, cooldowns', () => {
       CLOUDFLARE_API_TOKEN: 'test-c',
       CLOUDFLARE_ACCOUNT_ID: 'acc-1',
     });
-    expect(all.map((p) => p.id)).toEqual(['gemini', 'groq', 'openrouter', 'cloudflare']);
-    expect(all[2]!.name).toBe(DEFAULT_OPENROUTER_MODEL);
+    expect(all.map((p) => p.id)).toEqual(['groq', 'openrouter', 'gemini', 'cloudflare']);
+    expect(all[1]!.name).toBe(DEFAULT_OPENROUTER_MODEL);
     expect(all[3]!.name).toBe(DEFAULT_CLOUDFLARE_MODEL);
 
     const partial = buildProviderChain({

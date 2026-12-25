@@ -221,21 +221,23 @@ export async function runQuickModeTurn(cb: QuickModeCallbacks): Promise<{ reply:
       ? `That request includes non-veg items, which are blocked under your **${effectiveDiet}** diet. Here are safe alternatives in **${cb.user.city}** instead:\n\n`
       : '';
 
+  const noteLine =
+    searchRes.output?.note &&
+    (searchRes.output?.spice_relaxed || /we don't have/i.test(String(searchRes.output.note)))
+      ? `\n\n_Note: ${searchRes.output.note}_`
+      : '';
+
   if (lines.length === 0) {
     return {
       reply: stripDishIds(
-        `${prefix}${meatNote}No open safe matches found in **${cb.user.city}** under your current diet, allergen, budget, and delivery-time limits.`,
+        `${prefix}${meatNote}${searchRes.output?.note ? `${searchRes.output.note} ` : ''}No open safe matches found in **${cb.user.city}** under your current diet, allergen, budget, and delivery-time limits.`,
       ),
     };
   }
 
-  const spiceNote = searchRes.output?.spice_relaxed && searchRes.output?.note
-    ? `\n\n_Note: ${searchRes.output.note}_`
-    : '';
-
   return {
     reply: stripDishIds(
-      `${prefix}${meatNote}Here are safe options from **/mcp** (Quick Mode):\n${lines.slice(0, 4).join('\n')}${spiceNote}\n\nTap a dish card below or reply **"ok order it"** to add & preview.`,
+      `${prefix}${meatNote}Here are safe options from **/mcp** (Quick Mode):\n${lines.slice(0, 4).join('\n')}${noteLine}\n\nTap a dish card below or reply **"ok order it"** to add & preview.`,
     ),
   };
 }

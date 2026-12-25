@@ -18,7 +18,7 @@ const SUGGESTION_CHIPS = [
   'Something nice',
 ];
 
-const CHAT_FETCH_TIMEOUT_MS = 60_000;
+const CHAT_FETCH_TIMEOUT_MS = 45_000;
 
 interface LimitConflict {
   hasEta: boolean;
@@ -312,6 +312,7 @@ export default function GeniePage() {
         : `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     let mutatedThisTurn = false;
     let sawErrorEvent = false;
+    let sawDoneEvent = false;
 
     try {
       const res = await fetch('/api/chat', {
@@ -384,6 +385,7 @@ export default function GeniePage() {
             setPlacedOrder(ev.order);
             setPendingPreview(null);
           } else if (ev.type === 'done') {
+            sawDoneEvent = true;
             setConversationId(ev.result.conversation_id);
             setRestrictions(ev.result.restrictions);
             setPendingPreview(ev.result.pending_preview);
@@ -406,14 +408,28 @@ export default function GeniePage() {
           }
         }
       }
+
+      // Detect silent mid-stream connection drop (server closed without done or error).
+      if (!sawDoneEvent && !sawErrorEvent) {
+        if (mutatedThisTurn) {
+          setRetryBlockedByMutation(true);
+          setError(
+            'Connection dropped before Genie finished responding. Your cart was already updated — check your ticket before retrying so nothing is duplicated.',
+          );
+          void refreshChatSnapshot();
+        } else {
+          setLastFailedMsg({ text, source });
+          setError('Connection dropped before Genie finished responding. Tap Retry to try again safely.');
+        }
+      }
     } catch (err) {
       if (!sawErrorEvent) {
         const isTimeout = err instanceof DOMException && err.name === 'AbortError';
         const baseMsg = isTimeout
-          ? 'Genie timed out waiting for MCP / AI response (60s).'
+          ? 'Genie timed out waiting for response (45s).'
           : err instanceof Error
             ? err.message
-            : 'Genie encountered an error.';
+            : 'Genie encountered a network error.';
         if (mutatedThisTurn) {
           setRetryBlockedByMutation(true);
           setError(

@@ -3,6 +3,7 @@ import { getDb } from '@/db';
 import { dishes, restaurants, type DishRow, type RestaurantRow, type UserRow } from '@/db/schema';
 import { DEFAULT_CITY_COORDS, calculateEtaMinutes, resolveCity } from '@/lib/cities';
 import { AppError, type SafeAlternative } from '@/lib/errors';
+import { analyzeMissingDishQuery, extractDishVocabulary } from '@/lib/fuzzy-dish';
 import { scoreCandidate } from '@/lib/ranking';
 import {
   evaluateDishSafety,
@@ -242,7 +243,10 @@ export async function searchRestaurants(
   if (input.max_price !== undefined) baseDishConditions.push(lte(dishes.price, input.max_price));
   if (input.max_spice !== undefined) baseDishConditions.push(lte(dishes.spiceLevel, input.max_spice));
 
-  const runSearchPass = async (minSpice?: number): Promise<RestaurantSearchItem[]> => {
+  const runSearchPass = async (
+    minSpice?: number,
+    queryTermsOverride?: string[],
+  ): Promise<RestaurantSearchItem[]> => {
     const passConditions = [...baseDishConditions];
     if (minSpice !== undefined) passConditions.push(gte(dishes.spiceLevel, minSpice));
 
@@ -269,6 +273,10 @@ export async function searchRestaurants(
     for (const r of candidateRestaurants) {
       const rawDishes = dishesByRest.get(r.id) ?? [];
       const filteredDishes = rawDishes.filter((d) => {
+        if (queryTermsOverride && queryTermsOverride.length > 0) {
+          const lowerName = d.name.toLowerCase();
+          return queryTermsOverride.some((term) => lowerName.includes(term));
+        }
         if (wantsDessert && r.cuisine.toLowerCase() !== 'desserts') {
           if (!DESSERT_NAME_PATTERN.test(d.name)) return false;
         }
@@ -336,6 +344,32 @@ export async function searchRestaurants(
   let appliedMinSpice = requestedMinSpice;
   let spiceRelaxed = false;
   let items = await runSearchPass(input.min_spice);
+
+  // General misspelling-tolerant missing-dish handling (no hardcoded dish names):
+  // If a query returns 0 matches, compare query words against the real dish vocabulary
+  // in this city, report any truly missing dish ("We don't have X"), and return safe
+  // options matching any fuzzy-corrected terms (e.g. "panner" -> "paneer").
+  if (items.length === 0 && queryNorm.length > 0 && namedQueryMatched !== true && !wantsDessert) {
+    const cityDishNames = await db
+      .select({ name: dishes.name })
+      .from(dishes)
+      .where(inArray(dishes.restaurantId, restIds));
+    const vocab = extractDishVocabulary(cityDishNames.map((d) => d.name));
+    const analysis = analyzeMissingDishQuery(input.query!, vocab);
+    if (analysis.matchedTerms.length > 0) {
+      const fuzzyItems = await runSearchPass(appliedMinSpice ?? undefined, analysis.matchedTerms);
+      if (fuzzyItems.length > 0) {
+        items = fuzzyItems;
+        if (analysis.note) {
+          note = note ? `${note} ${analysis.note}` : analysis.note;
+        }
+      } else if (analysis.note) {
+        note = note ? `${note} ${analysis.note}` : analysis.note;
+      }
+    } else if (analysis.note) {
+      note = note ? `${note} ${analysis.note}` : analysis.note;
+    }
+  }
 
   // If nothing matched with a minimum spice level, lower it by exactly ONE step
   // and disclose it — NEVER relax diet, allergens, budget, or delivery time.

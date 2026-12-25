@@ -6,11 +6,12 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GROQ_MODEL,
   DEFAULT_OPENROUTER_MODEL,
+  MAX_RETRIES_PER_PROVIDER,
+  QUICK_MODE_RESERVE_MS,
   TOTAL_TURN_BUDGET_MS,
   buildProviderChain,
   computeProviderTimeoutMs,
   isProviderCoolingDown,
-  isTransientError,
   recordProviderFailure,
 } from '@/agent/providers';
 import { runQuickModeTurn } from '@/agent/quick-mode';
@@ -798,14 +799,15 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     let totalTokens = 0;
     let lastError: unknown = null;
 
-    const MAX_RETRIES_PER_PROVIDER = 1;
-    const deadlineAt = startedAt + TOTAL_TURN_BUDGET_MS;
+    // Hard 40s total budget including pre-checks: ALWAYS reserve 10s for Quick Mode.
+    // At most ONE attempt per provider (MAX_RETRIES_PER_PROVIDER = 0).
+    const aiDeadlineAt = startedAt + TOTAL_TURN_BUDGET_MS - QUICK_MODE_RESERVE_MS;
 
     for (let i = 0; i < providers.length; i++) {
-      const remainingMs = deadlineAt - Date.now();
-      const timeoutMs = computeProviderTimeoutMs(remainingMs);
+      const remainingAiMs = aiDeadlineAt - Date.now();
+      const timeoutMs = computeProviderTimeoutMs(remainingAiMs);
       if (timeoutMs < 2_000) {
-        lastError = lastError ?? new Error('Total turn budget exhausted before trying next provider.');
+        lastError = lastError ?? new Error('AI budget reached; reserving 10s for Quick Mode.');
         break;
       }
 
@@ -815,7 +817,7 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       let providerSucceeded = false;
 
       for (let attempt = 0; attempt <= MAX_RETRIES_PER_PROVIDER; attempt++) {
-        const attemptRemaining = deadlineAt - Date.now();
+        const attemptRemaining = aiDeadlineAt - Date.now();
         const attemptTimeout = computeProviderTimeoutMs(attemptRemaining);
         if (attemptTimeout < 2_000) break;
 
@@ -861,14 +863,6 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
           if (chunkEmitted || cartMutated) {
             providerSucceeded = true;
             break;
-          }
-          const canRetry =
-            attempt < MAX_RETRIES_PER_PROVIDER &&
-            isTransientError(err) &&
-            deadlineAt - Date.now() > 4_000;
-          if (canRetry) {
-            await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 200)));
-            continue;
           }
           break;
         }
@@ -945,6 +939,23 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
         : `No safe matches found at spice level ${sOut.requested_min_spice}+; lowered minimum spice by 1 step to ${sOut.applied_min_spice}+ while keeping all diet, allergen, budget, and delivery-time limits unchanged.`;
       if (!/lower(?:ed|ing)|spice level/i.test(reply)) {
         const suffix = `\n\n_Note: ${sNote}_`;
+        reply += suffix;
+        emit({ type: 'delta', text: suffix });
+      }
+    }
+
+    // Guarantee disclosure if search detected a missing dish word (e.g. "We don't have pizza...").
+    const missingDishTrace = toolTrace.find(
+      (t) =>
+        t.tool === 'search_restaurants' &&
+        !t.isError &&
+        typeof (t.output as Record<string, any> | null)?.note === 'string' &&
+        /we don't have/i.test(String((t.output as Record<string, any>).note)),
+    );
+    if (missingDishTrace) {
+      const mNote = String((missingDishTrace.output as Record<string, any>).note).trim();
+      if (!/don'?t have|do not have|not available|unavailable/i.test(reply)) {
+        const suffix = `\n\n_Note: ${mNote}_`;
         reply += suffix;
         emit({ type: 'delta', text: suffix });
       }

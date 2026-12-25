@@ -10,8 +10,10 @@ export const DEFAULT_OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openrou
 export const DEFAULT_CLOUDFLARE_MODEL =
   process.env.CLOUDFLARE_MODEL || '@cf/zai-org/glm-4.7-flash';
 
-export const TOTAL_TURN_BUDGET_MS = 45_000; // Strictly under 50s total
-export const PER_PROVIDER_TIMEOUT_MS = 16_000;
+export const TOTAL_TURN_BUDGET_MS = 40_000; // Hard 40s total budget (incl. pre-checks & Quick Mode)
+export const QUICK_MODE_RESERVE_MS = 10_000; // Always reserve 10s for Quick Mode fallback
+export const PER_PROVIDER_TIMEOUT_MS = 12_000; // Short per-provider cap
+export const MAX_RETRIES_PER_PROVIDER = 0; // At most ONE attempt per provider
 export const AUTH_COOLDOWN_MS = 5 * 60_000; // Skip 5 min after 401/403
 export const RATE_LIMIT_COOLDOWN_MS = 60_000; // Skip 60s after 429
 
@@ -82,16 +84,7 @@ export function buildProviderChain(
 ): ProviderEntry[] {
   const chain: ProviderEntry[] = [];
 
-  if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    const apiKey = env.GOOGLE_GENERATIVE_AI_API_KEY;
-    const modelName = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-    chain.push({
-      id: 'gemini',
-      name: modelName,
-      model: () => createGoogleGenerativeAI({ apiKey })(modelName),
-    });
-  }
-
+  // Exact order: Groq -> OpenRouter -> Gemini (-> Cloudflare if configured)
   if (env.GROQ_API_KEY) {
     const apiKey = env.GROQ_API_KEY;
     const modelName = env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
@@ -118,6 +111,16 @@ export function buildProviderChain(
             'X-Title': 'Twiggy Genie',
           },
         }).chatModel(modelName),
+    });
+  }
+
+  if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    const apiKey = env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const modelName = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+    chain.push({
+      id: 'gemini',
+      name: modelName,
+      model: () => createGoogleGenerativeAI({ apiKey })(modelName),
     });
   }
 
