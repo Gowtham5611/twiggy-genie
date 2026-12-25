@@ -1,12 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
-import { LivingKitchen, type KitchenSceneState } from '@/components/LivingKitchen';
+import type { KitchenSceneState } from '@/components/LivingKitchen';
 import { Navbar } from '@/components/Navbar';
+
+const LivingKitchen = dynamic(
+  () => import('@/components/LivingKitchen').then((m) => m.LivingKitchen),
+  { ssr: false },
+);
 import { UserAvatar } from '@/components/UserAvatar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
