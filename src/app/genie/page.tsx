@@ -10,7 +10,12 @@ import { Navbar } from '@/components/Navbar';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
-import { formatOrderTicketCode } from '@/lib/format-reply';
+import { extractDishCards } from '@/lib/dish-cards';
+import {
+  formatOrderTicketCode,
+  redactConfirmationIds,
+  summarizeToolCall,
+} from '@/lib/format-reply';
 
 const SUGGESTION_CHIPS = [
   'Order something spicy under 300 in 30 minutes, no peanuts',
@@ -56,42 +61,6 @@ function extractLimitConflict(trace?: ToolTraceEntry[] | null): LimitConflict | 
   }
   if (!hasEta && !hasBudget) return null;
   return { hasEta, hasBudget, alternatives };
-}
-
-function extractDishCards(trace?: ToolTraceEntry[] | null) {
-  if (!trace || trace.length === 0) return [];
-  const seen = new Set<string>();
-  const cards: Array<{
-    dish_id: string;
-    name: string;
-    price: number;
-    veg_type: string;
-    spice_level: number;
-    safety_status: string;
-    cuisine?: string;
-  }> = [];
-  for (const t of trace) {
-    if (t.isError) continue;
-    const out = t.output as Record<string, any> | null;
-    if (t.tool === 'search_restaurants' && Array.isArray(out?.restaurants)) {
-      for (const r of out.restaurants.slice(0, 3)) {
-        for (const d of (r.top_dishes ?? []).slice(0, 2)) {
-          if (seen.has(d.dish_id)) continue;
-          seen.add(d.dish_id);
-          cards.push({ ...d, cuisine: r.cuisine });
-          if (cards.length >= 4) return cards;
-        }
-      }
-    } else if (t.tool === 'get_menu' && Array.isArray(out?.menu)) {
-      for (const d of out.menu.slice(0, 4)) {
-        if (seen.has(d.dish_id)) continue;
-        seen.add(d.dish_id);
-        cards.push({ ...d, cuisine: out.restaurant?.cuisine });
-        if (cards.length >= 4) return cards;
-      }
-    }
-  }
-  return cards;
 }
 
 interface ToolTraceEntry {
@@ -203,6 +172,7 @@ export default function GeniePage() {
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [usuals, setUsuals] = useState<UsualSuggestion[]>([]);
   const [userAvatar, setUserAvatar] = useState<{ preset?: string | null; hasUpload?: boolean }>({});
+  const [userDiet, setUserDiet] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [inputSource, setInputSource] = useState<'text' | 'voice'>('text');
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
@@ -289,6 +259,7 @@ export default function GeniePage() {
             preset: json.user.avatar_preset,
             hasUpload: json.user.has_avatar_upload,
           });
+          setUserDiet(typeof json.user.diet === 'string' ? json.user.diet : null);
         }
       })
       .catch(() => {});
@@ -960,19 +931,27 @@ export default function GeniePage() {
                               </span>
                             </button>
                             {open && (
-                              <div className="border-t border-[var(--border)] p-2 text-[10px]">
-                                <p className="mb-1 font-semibold uppercase text-[var(--ink-muted)]">
-                                  Input
+                              <div className="border-t border-[var(--border)] p-2 text-[11px]">
+                                <p className="text-[var(--ink)]">
+                                  {summarizeToolCall(t.tool, t.input, t.output, t.isError)}
                                 </p>
-                                <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-[var(--paper-elevated)] p-2">
-                                  {JSON.stringify(t.input, null, 2)}
-                                </pre>
-                                <p className="mb-1 mt-2 font-semibold uppercase text-[var(--ink-muted)]">
-                                  Output
-                                </p>
-                                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[var(--paper-elevated)] p-2">
-                                  {JSON.stringify(t.output, null, 2)}
-                                </pre>
+                                <details className="mt-2 rounded border border-[var(--border)] bg-[var(--paper-elevated)] p-1.5 text-[10px]">
+                                  <summary className="cursor-pointer select-none font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                                    Developer details
+                                  </summary>
+                                  <p className="mb-1 mt-1.5 font-semibold uppercase text-[var(--ink-muted)]">
+                                    Input
+                                  </p>
+                                  <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-[var(--paper)] p-2">
+                                    {JSON.stringify(redactConfirmationIds(t.input), null, 2)}
+                                  </pre>
+                                  <p className="mb-1 mt-2 font-semibold uppercase text-[var(--ink-muted)]">
+                                    Output
+                                  </p>
+                                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[var(--paper)] p-2">
+                                    {JSON.stringify(redactConfirmationIds(t.output), null, 2)}
+                                  </pre>
+                                </details>
                               </div>
                             )}
                           </div>
@@ -1051,7 +1030,7 @@ export default function GeniePage() {
                     );
                   })()}
                   {m.role === 'assistant' && (() => {
-                    const dishCards = extractDishCards(m.tool_trace);
+                    const dishCards = extractDishCards(m.tool_trace, restrictions?.overrideDiet ?? userDiet);
                     if (dishCards.length === 0) return null;
                     return (
                       <div className="mt-2 grid w-full max-w-[92%] gap-2 sm:grid-cols-2">
