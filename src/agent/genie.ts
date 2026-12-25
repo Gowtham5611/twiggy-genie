@@ -14,7 +14,7 @@ import {
   isProviderCoolingDown,
   recordProviderFailure,
 } from '@/agent/providers';
-import { runQuickModeTurn } from '@/agent/quick-mode';
+import { addDishAndPreviewWithTool, runQuickModeTurn } from '@/agent/quick-mode';
 import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
@@ -383,6 +383,8 @@ export interface RunGenieParams {
   conversationId?: string | null;
   inputSource?: 'text' | 'voice';
   mode?: 'auto' | 'quick';
+  selectedDishId?: string | null;
+  replaceCart?: boolean;
   onEvent?: (event: GenieStreamEvent) => void;
 }
 
@@ -760,6 +762,52 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       return { isError, output };
     };
 
+    // Collect all prior tool trace entries in this ticket so Quick Mode "add <dish name>"
+    // only ever matches dishes actually returned by tools.
+    const historyToolTrace: ToolTraceEntry[] = [];
+    for (const h of historyRows) {
+      const tr = (h?.toolTrace ?? []) as ToolTraceEntry[];
+      if (Array.isArray(tr)) historyToolTrace.push(...tr);
+    }
+
+    // Structured dish card tap: ALWAYS call add_to_cart -> preview_order through /mcp
+    // identically in both AI and Quick mode, with all safety & approval rules enforced.
+    if (params.selectedDishId) {
+      const cleanLabel = stripDishIds(
+        params.message.replace(/^\s*(?:please\s+)?(?:add|order|start\s+a\s+new\s+cart\s+with)\s+/i, '').trim(),
+      );
+      const addedPreview = await addDishAndPreviewWithTool({
+        callTool: (name, args) => executeMcpTool(name, args),
+        dishId: params.selectedDishId,
+        dishName: cleanLabel || undefined,
+        replaceCart: params.replaceCart,
+      });
+      const tapReply = stripDishIds(addedPreview.reply);
+      emit({ type: 'delta', text: tapReply });
+      await saveConversationMessage({
+        conversationId: conv.id,
+        role: 'assistant',
+        content: tapReply,
+        toolTrace,
+      });
+      const tapResult: GenieTurnResult = {
+        conversation_id: conv.id,
+        reply: tapReply,
+        model_used: params.mode === 'quick' ? 'quick-mode-no-ai' : 'structured-card-tap',
+        fallback_used: false,
+        tool_trace: toolTrace,
+        restrictions: await getConversationRestrictions(conv.id),
+        pending_preview: pendingPreview,
+        placed_order: null,
+        cart: latestCart,
+        usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+        latency_ms: Date.now() - startedAt,
+        approval_handled_by_code: false,
+      };
+      emit({ type: 'done', result: tapResult });
+      return tapResult;
+    }
+
     const { tools: mcpTools } = await mcpClient.listTools();
 
     // Physically exclude place_order from the LLM's tool dictionary.
@@ -943,6 +991,8 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
         restrictions,
         message: params.message,
         lastDishIdFromHistory,
+        historyToolTrace,
+        replaceCart: params.replaceCart,
         reasonNotice,
       });
       reply = quick.reply;

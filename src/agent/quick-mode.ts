@@ -10,15 +10,98 @@ export type QuickIntentKind =
   | 'make_it_two'
   | 'swap_less_spicy'
   | 'order_last'
+  | 'add_dish'
   | 'update_limits'
   | 'search';
 
 export interface QuickIntent {
   kind: QuickIntentKind;
   query: string | undefined;
+  dishName?: string;
   restrictions: ParsedRestrictions;
   explicitMeatRequested: boolean;
 }
+
+export interface ToolHistoryDish {
+  dish_id: string;
+  name: string;
+  price?: number;
+  veg_type?: string;
+  jain_friendly?: boolean;
+  spice_level?: number;
+  safety_status?: string;
+}
+
+function isAllowedForDiet(d: Record<string, any>, effectiveDiet: string): boolean {
+  if (d.safety_status && d.safety_status !== 'safe') return false;
+  if (effectiveDiet === 'jain') return d.veg_type === 'veg' && d.jain_friendly === true;
+  if (effectiveDiet === 'veg') return d.veg_type === 'veg';
+  if (effectiveDiet === 'eggetarian') return d.veg_type === 'veg' || d.veg_type === 'egg';
+  return true;
+}
+
+/**
+ * Looks up a dish strictly inside dishes returned by prior search_restaurants /
+ * get_menu tool calls in this conversation (most recent first). Never invents IDs
+ * or returns dishes disallowed by the user's effective diet.
+ */
+export function findDishInToolHistory(
+  rawDishName: string,
+  historyToolTrace: Array<{ tool?: string; isError?: boolean; output?: unknown }> | undefined,
+  effectiveDiet: string,
+): ToolHistoryDish | null {
+  if (!historyToolTrace || historyToolTrace.length === 0) return null;
+  const cleanedTarget = rawDishName
+    .replace(/\(\s*(?:dish_id\s*=\s*|id\s*:\s*)?D\d{3,4}\s*\)/gi, '')
+    .trim()
+    .toLowerCase();
+  if (cleanedTarget.length < 2) return null;
+
+  const candidates: ToolHistoryDish[] = [];
+  for (let i = historyToolTrace.length - 1; i >= 0; i--) {
+    const entry = historyToolTrace[i];
+    if (!entry || entry.isError) continue;
+    const out = entry.output as Record<string, any> | null;
+    if (!out) continue;
+
+    if (entry.tool === 'search_restaurants' && Array.isArray(out.restaurants)) {
+      for (const r of out.restaurants) {
+        for (const d of (r?.top_dishes ?? []) as Array<Record<string, any>>) {
+          if (!d?.dish_id || !d?.name || !isAllowedForDiet(d, effectiveDiet)) continue;
+          candidates.push({
+            dish_id: String(d.dish_id),
+            name: String(d.name),
+            price: typeof d.price === 'number' ? d.price : undefined,
+            veg_type: typeof d.veg_type === 'string' ? d.veg_type : undefined,
+            jain_friendly: typeof d.jain_friendly === 'boolean' ? d.jain_friendly : undefined,
+            spice_level: typeof d.spice_level === 'number' ? d.spice_level : undefined,
+            safety_status: typeof d.safety_status === 'string' ? d.safety_status : 'safe',
+          });
+        }
+      }
+    } else if (entry.tool === 'get_menu' && Array.isArray(out.menu)) {
+      for (const d of out.menu as Array<Record<string, any>>) {
+        if (!d?.dish_id || !d?.name || !isAllowedForDiet(d, effectiveDiet)) continue;
+        candidates.push({
+          dish_id: String(d.dish_id),
+          name: String(d.name),
+          price: typeof d.price === 'number' ? d.price : undefined,
+          veg_type: typeof d.veg_type === 'string' ? d.veg_type : undefined,
+          jain_friendly: typeof d.jain_friendly === 'boolean' ? d.jain_friendly : undefined,
+          spice_level: typeof d.spice_level === 'number' ? d.spice_level : undefined,
+          safety_status: typeof d.safety_status === 'string' ? d.safety_status : 'safe',
+        });
+      }
+    }
+  }
+
+  const exact = candidates.find((c) => c.name.trim().toLowerCase() === cleanedTarget);
+  if (exact) return exact;
+  return candidates.find((c) => c.name.toLowerCase().includes(cleanedTarget)) ?? null;
+}
+
+const ADD_DISH_RE =
+  /^\s*(?:please\s+|pls\s+)?(?:add|order)\s+(.+?)(?:\s+and\s+preview(?:\s+my\s+order)?|\s+to\s+(?:my\s+)?cart)?\s*[.!]*\s*$/i;
 
 const MEAT_KEYWORD_RE = /\b(mutton|chicken|fish|prawn|prawns|shrimp|beef|pork|lamb|crab|seafood)\b/i;
 
@@ -61,6 +144,25 @@ export function parseQuickIntent(message: string): QuickIntent {
     return { kind: 'order_last', query: undefined, restrictions, explicitMeatRequested };
   }
 
+  const addMatch = text.match(ADD_DISH_RE);
+  if (addMatch?.[1]) {
+    const candidate = addMatch[1]
+      .replace(/\(\s*(?:dish_id\s*=\s*|id\s*:\s*)?D\d{3,4}\s*\)/gi, '')
+      .trim();
+    if (
+      candidate.length >= 2 &&
+      !/^(it|that|this|one\s+more|something\b|anything\b|food\b|a\b|some\b|\d+\b)/i.test(candidate)
+    ) {
+      return {
+        kind: 'add_dish',
+        query: undefined,
+        dishName: candidate,
+        restrictions,
+        explicitMeatRequested,
+      };
+    }
+  }
+
   const query = extractSearchQuery(text);
   if (
     (restrictions.clearBudget || restrictions.clearEta) &&
@@ -82,7 +184,69 @@ export interface QuickModeCallbacks {
   restrictions: EffectiveRestrictions;
   message: string;
   lastDishIdFromHistory?: string | null;
+  historyToolTrace?: Array<{ tool?: string; isError?: boolean; output?: unknown }>;
+  replaceCart?: boolean;
   reasonNotice?: string;
+}
+
+/**
+ * Shared MCP add_to_cart -> preview_order flow used by BOTH structured dish card taps
+ * (in AI and Quick mode) and typed Quick Mode "add <dish name>".
+ * Never calls place_order and never sets acknowledge_high_value.
+ */
+export async function addDishAndPreviewWithTool(params: {
+  callTool: QuickModeCallbacks['callTool'];
+  dishId: string;
+  dishName?: string;
+  replaceCart?: boolean;
+  prefix?: string;
+}): Promise<{ reply: string }> {
+  const prefix = params.prefix ?? '';
+  const args: Record<string, unknown> = { dish_id: params.dishId, quantity: 1 };
+  if (params.replaceCart) args.replace_cart = true;
+
+  const added = await params.callTool('add_to_cart', args);
+  if (added.isError) {
+    const code = String(added.output?.code ?? '');
+    if (code === 'DIFFERENT_RESTAURANT') {
+      const label = params.dishName ? `**${params.dishName}**` : 'this dish';
+      return {
+        reply: stripDishIds(
+          `${prefix}Your cart already has items from another restaurant. Tap **Start a new cart** below to switch and add ${label} instead.`,
+        ),
+      };
+    }
+    return {
+      reply: stripDishIds(
+        `${prefix}Could not add ${params.dishName ? `**${params.dishName}**` : 'that dish'}: ${added.output?.message ?? 'blocked by safety/limit rules.'}`,
+      ),
+    };
+  }
+
+  const prev = await params.callTool('preview_order', {});
+  if (prev.isError) {
+    return {
+      reply: stripDishIds(
+        `${prefix}Added ${params.dishName ? `**${params.dishName}**` : 'your dish'} to your cart, but preview failed: ${prev.output?.message ?? 'please try again.'}`,
+      ),
+    };
+  }
+
+  const items = (prev.output?.cart?.items ?? added.output?.cart?.items ?? []) as Array<Record<string, any>>;
+  const addedItem = items.find((i) => i.dish_id === params.dishId) ?? items[0];
+  const displayName = addedItem?.name ?? params.dishName ?? 'your dish';
+  const total = prev.output?.cart?.total ?? added.output?.cart?.total;
+  const eta = prev.output?.cart?.restaurant?.eta_minutes;
+  const budgetWarn = prev.output?.budget_warning ? `\n\n_Note: ${prev.output.budget_warning}_` : '';
+  const hiValNote = prev.output?.requires_high_value_ack
+    ? `\n\nThis order is over **₹2,000**. Press and hold **Stamp to Place Order** (or reply **"yes"**) to acknowledge the high-value order before placing it.`
+    : `\n\nReview your kitchen ticket and press and hold **Stamp to Place Order** (or reply **"yes"**) to confirm.`;
+
+  return {
+    reply: stripDishIds(
+      `${prefix}Added **${displayName}**${typeof addedItem?.quantity === 'number' && addedItem.quantity > 1 ? ` (**${addedItem.quantity}×**)` : ''} — preview total **₹${total}**${typeof eta === 'number' ? ` · ETA ~${eta}m` : ''}.${budgetWarn}${hiValNote}`,
+    ),
+  };
 }
 
 /**
@@ -190,25 +354,31 @@ export async function runQuickModeTurn(cb: QuickModeCallbacks): Promise<{ reply:
     };
   }
 
+  if (intent.kind === 'add_dish' && intent.dishName) {
+    const matched = findDishInToolHistory(intent.dishName, cb.historyToolTrace, effectiveDiet);
+    if (!matched) {
+      return {
+        reply: stripDishIds(
+          `${prefix}**${intent.dishName}** is not in the dishes shown yet in this ticket (I can only add dishes returned by tools under your **${effectiveDiet}** diet). Search first or tap a dish card below.`,
+        ),
+      };
+    }
+    return addDishAndPreviewWithTool({
+      callTool: cb.callTool,
+      dishId: matched.dish_id,
+      dishName: matched.name,
+      replaceCart: cb.replaceCart,
+      prefix,
+    });
+  }
+
   if (intent.kind === 'order_last' && cb.lastDishIdFromHistory) {
-    const added = await cb.callTool('add_to_cart', { dish_id: cb.lastDishIdFromHistory, quantity: 1 });
-    if (added.isError) {
-      return {
-        reply: stripDishIds(`${prefix}Could not add the last dish: ${added.output?.message ?? 'blocked by safety/limit rules.'}`),
-      };
-    }
-    const prev = await cb.callTool('preview_order', {});
-    if (prev.isError) {
-      return {
-        reply: stripDishIds(`${prefix}Added to cart, but preview failed: ${prev.output?.message}`),
-      };
-    }
-    const item = prev.output?.cart?.items?.[0];
-    return {
-      reply: stripDishIds(
-        `${prefix}Preview ready for **${item?.name ?? 'your dish'}** (total **₹${prev.output?.cart?.total}**). Press **Hold to Stamp Order** (or reply **"yes"**) to confirm.`,
-      ),
-    };
+    return addDishAndPreviewWithTool({
+      callTool: cb.callTool,
+      dishId: cb.lastDishIdFromHistory,
+      replaceCart: cb.replaceCart,
+      prefix,
+    });
   }
 
   // Veg / Jain meat refusal with safe alternatives

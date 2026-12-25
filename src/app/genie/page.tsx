@@ -63,6 +63,25 @@ function extractLimitConflict(trace?: ToolTraceEntry[] | null): LimitConflict | 
   return { hasEta, hasBudget, alternatives };
 }
 
+function extractCartConflict(
+  trace?: ToolTraceEntry[] | null,
+): { dishId: string; message?: string } | null {
+  if (!trace || trace.length === 0) return null;
+  for (let i = trace.length - 1; i >= 0; i--) {
+    const t = trace[i];
+    if (!t || !t.isError || t.tool !== 'add_to_cart') continue;
+    const out = t.output as Record<string, any> | null;
+    const code = String(out?.code ?? out?.error?.code ?? '');
+    if (code === 'DIFFERENT_RESTAURANT') {
+      const dishId = typeof t.input?.dish_id === 'string' ? t.input.dish_id : '';
+      if (dishId) {
+        return { dishId, message: typeof out?.message === 'string' ? out.message : undefined };
+      }
+    }
+  }
+  return null;
+}
+
 interface ToolTraceEntry {
   tool: string;
   label: string;
@@ -178,7 +197,12 @@ export default function GeniePage() {
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastFailedMsg, setLastFailedMsg] = useState<{ text: string; source: 'text' | 'voice' } | null>(null);
+  const [lastFailedMsg, setLastFailedMsg] = useState<{
+    text: string;
+    source: 'text' | 'voice';
+    dish_id?: string;
+    replace_cart?: boolean;
+  } | null>(null);
   const [retryBlockedByMutation, setRetryBlockedByMutation] = useState(false);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [judgeMode, setJudgeMode] = useState(false);
@@ -361,7 +385,11 @@ export default function GeniePage() {
     }
   }
 
-  async function sendMessageText(rawText: string, source: 'text' | 'voice' = 'text') {
+  async function sendMessageText(
+    rawText: string,
+    source: 'text' | 'voice' = 'text',
+    opts?: { dish_id?: string; replace_cart?: boolean },
+  ) {
     const text = rawText.trim();
     if (!text || sending) return;
 
@@ -407,6 +435,8 @@ export default function GeniePage() {
           conversation_id: conversationId,
           source,
           mode: quickMode ? 'quick' : 'auto',
+          ...(opts?.dish_id ? { dish_id: opts.dish_id } : {}),
+          ...(opts?.replace_cart ? { replace_cart: true } : {}),
           client_request_id: clientRequestId,
         }),
       });
@@ -485,7 +515,7 @@ export default function GeniePage() {
               );
               void refreshChatSnapshot();
             } else {
-              setLastFailedMsg({ text, source });
+              setLastFailedMsg({ text, source, dish_id: opts?.dish_id, replace_cart: opts?.replace_cart });
               setError(ev.message);
             }
           }
@@ -501,7 +531,7 @@ export default function GeniePage() {
           );
           void refreshChatSnapshot();
         } else {
-          setLastFailedMsg({ text, source });
+          setLastFailedMsg({ text, source, dish_id: opts?.dish_id, replace_cart: opts?.replace_cart });
           setError('Connection dropped before Genie finished responding. Tap Retry to try again safely.');
         }
       }
@@ -1030,6 +1060,27 @@ export default function GeniePage() {
                     );
                   })()}
                   {m.role === 'assistant' && (() => {
+                    const cartConflict = extractCartConflict(m.tool_trace);
+                    if (!cartConflict) return null;
+                    return (
+                      <div className="mt-2 flex w-full max-w-[92%] flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() =>
+                            void sendMessageText('Start a new cart with this dish', 'text', {
+                              dish_id: cartConflict.dishId,
+                              replace_cart: true,
+                            })
+                          }
+                          className="rounded-md border border-[var(--chilli)] bg-[var(--chilli)]/10 px-3 py-1.5 font-ticket text-[11px] font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)] hover:text-white disabled:opacity-50"
+                        >
+                          Start a new cart
+                        </button>
+                      </div>
+                    );
+                  })()}
+                  {m.role === 'assistant' && (() => {
                     const dishCards = extractDishCards(m.tool_trace, restrictions?.overrideDiet ?? userDiet);
                     if (dishCards.length === 0) return null;
                     return (
@@ -1040,9 +1091,11 @@ export default function GeniePage() {
                             <button
                               key={`${m.id}_${d.dish_id}`}
                               type="button"
-                              disabled={blocked}
+                              disabled={blocked || sending}
                               onClick={() =>
-                                setInput(`Add ${d.name} (${d.dish_id}) and preview my order.`)
+                                void sendMessageText(`Add ${d.name}`, 'text', {
+                                  dish_id: d.dish_id,
+                                })
                               }
                               className={`kp-card-3d flex items-center gap-2.5 rounded-lg border p-2 text-left font-ticket text-[11px] ${
                                 blocked
@@ -1077,7 +1130,12 @@ export default function GeniePage() {
                     <button
                       type="button"
                       disabled={sending}
-                      onClick={() => void sendMessageText(lastFailedMsg.text, lastFailedMsg.source)}
+                      onClick={() =>
+                        void sendMessageText(lastFailedMsg.text, lastFailedMsg.source, {
+                          dish_id: lastFailedMsg.dish_id,
+                          replace_cart: lastFailedMsg.replace_cart,
+                        })
+                      }
                       className="shrink-0 rounded border border-[var(--chilli)] bg-[var(--paper-elevated)] px-2.5 py-1 font-ticket text-xs font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)] hover:text-white disabled:opacity-50"
                     >
                       Retry

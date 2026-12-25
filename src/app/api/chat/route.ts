@@ -21,6 +21,8 @@ const chatBodySchema = z.object({
   conversation_id: z.string().uuid().nullable().optional(),
   source: z.enum(['text', 'voice']).optional(),
   mode: z.enum(['auto', 'quick']).optional(),
+  dish_id: z.string().trim().regex(/^D\d{3,4}$/i).optional(),
+  replace_cart: z.boolean().optional(),
   client_request_id: z.string().trim().min(6).max(80).optional(),
 });
 
@@ -168,6 +170,8 @@ export async function POST(request: Request) {
             conversationId: parsed.data.conversation_id ?? null,
             inputSource: parsed.data.source ?? 'text',
             mode: parsed.data.mode ?? 'auto',
+            selectedDishId: parsed.data.dish_id ? parsed.data.dish_id.toUpperCase() : null,
+            replaceCart: parsed.data.replace_cart === true,
             onEvent: send,
           });
         } catch (err) {
