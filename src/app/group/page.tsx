@@ -181,27 +181,23 @@ export default function GroupOrganiserPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <GroupTableScene members={unauth ? [] : groups.slice(0, 6).map((g) => g.title)} />
       <Navbar />
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-          Order together · Share a private table link
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
-
-        <div className="mt-5">
-          <GroupTableScene
-            members={unauth ? [] : groups.slice(0, 6).map((g) => g.title)}
-            title="Order Together Around One Table"
-          />
+      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <div className="kp-panel rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+          <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+            Order together · Share a private table link
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
         </div>
 
         {loading ? (
-          <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+          <div className="kp-panel-strong mt-6 rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
             Loading your group orders…
           </div>
         ) : error && !unauth && groups.length === 0 && restaurants.length === 0 ? (
-          <div className="mt-6 rounded-lg border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-center">
+          <div className="kp-panel-strong mt-6 rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-center">
             <p className="text-sm text-[var(--chilli)]">{error}</p>
             <button
               type="button"
@@ -212,7 +208,7 @@ export default function GroupOrganiserPage() {
             </button>
           </div>
         ) : unauth ? (
-          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8 text-center">
+          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-8 text-center shadow-sm">
             <p className="font-display text-lg font-bold">Log in to host a group order</p>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
               Friends add items from an expiring share link — only you can preview and approve.
@@ -228,7 +224,7 @@ export default function GroupOrganiserPage() {
           <>
             <form
               onSubmit={onCreate}
-              className="ticket-stamp mt-6 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5"
+              className="kp-panel-strong ticket-stamp mt-6 space-y-4 rounded-xl border border-[var(--border)] p-5 shadow-sm"
             >
               <h2 className="font-display text-lg font-bold">Start a Shared Kitchen Ticket</h2>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -353,7 +349,7 @@ export default function GroupOrganiserPage() {
               </section>
             )}
 
-            <section className="mt-8">
+            <section className="kp-panel mt-8 rounded-2xl border border-[var(--border)] p-5 shadow-sm">
               <h2 className="font-display text-xl font-bold">Recent Group Orders ({groups.length})</h2>
               {groups.length === 0 ? (
                 <p className="mt-2 text-sm text-[var(--ink-muted)]">No group orders created yet.</p>

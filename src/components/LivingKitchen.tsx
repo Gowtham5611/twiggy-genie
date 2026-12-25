@@ -582,7 +582,7 @@ export function LivingKitchen({
   titleOverride?: string;
   captionOverride?: string;
 }) {
-  const { ref, reduced, paused, toggleReduce } = useSceneMotion<HTMLDivElement>();
+  const { paused } = useSceneMotion();
 
   const baseMeta = KITCHEN_SCENE_META[state];
   const meta = {
@@ -600,7 +600,7 @@ export function LivingKitchen({
         data-kitchen-state={state}
         data-kitchen-mode="wide"
         data-paused={paused ? 'true' : 'false'}
-        className="lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm"
+        className={`lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm ${paused ? 'scene-paused' : ''}`}
       >
         <div className="h-52 w-full overflow-hidden border-b border-[var(--border)] sm:h-64">
           <FullKitchenSvg state={state} wide />
@@ -613,14 +613,6 @@ export function LivingKitchen({
             <h2 className="mt-1 font-display text-lg font-bold text-[var(--ink)]">{meta.title}</h2>
             <p className="text-base text-[var(--ink-muted)]">{meta.caption}</p>
           </div>
-          <button
-            type="button"
-            aria-pressed={reduced}
-            onClick={toggleReduce}
-            className="shrink-0 rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-1.5 font-ticket text-xs font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-          >
-            {reduced ? 'Resume animation' : 'Reduce animation'}
-          </button>
         </div>
       </section>
     );
@@ -630,8 +622,9 @@ export function LivingKitchen({
     return (
       <>
         <div
-          ref={ref}
           aria-hidden="true"
+          data-scene="genie-kitchen"
+          data-scene-backdrop="true"
           data-kitchen-state={state}
           data-kitchen-mode="background"
           data-paused={paused ? 'true' : 'false'}
@@ -639,43 +632,25 @@ export function LivingKitchen({
         >
           <FullKitchenSvg state={state} />
         </div>
-        {/* Small unobtrusive caption & Reduce animation toggle (fixed in open space on laptop, non-overlapping on mobile) */}
+        {/* Small unobtrusive live state caption (no animation toggle button) */}
         <div
           data-kitchen-caption={state}
-          className="fixed bottom-[4.6rem] left-3 z-20 hidden max-w-[260px] flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/88 px-2.5 py-2 shadow-sm backdrop-blur-md lg:bottom-4 lg:left-4 lg:flex"
+          className="fixed bottom-[4.6rem] left-3 z-20 hidden max-w-[260px] flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-2.5 py-2 shadow-sm backdrop-blur-md lg:bottom-4 lg:left-4 lg:flex"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="rounded bg-[var(--leaf)]/15 px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase tracking-wider text-[var(--leaf)]">
-              ● {meta.badge}
-            </span>
-            <button
-              type="button"
-              aria-pressed={reduced}
-              onClick={toggleReduce}
-              className="rounded border border-[var(--border)] bg-[var(--paper)]/90 px-1.5 py-0.5 font-ticket text-[9px] font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-            >
-              {reduced ? 'Animate' : 'Reduce animation'}
-            </button>
-          </div>
+          <span className="w-fit rounded bg-[var(--leaf)]/15 px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase tracking-wider text-[var(--leaf)]">
+            ● {meta.badge}
+          </span>
           <p className="text-xs font-semibold leading-tight text-[var(--ink)]">{meta.title}</p>
           <p className="text-[11px] leading-snug text-[var(--ink-muted)]">{meta.caption}</p>
         </div>
-        {/* Mobile non-overlapping bottom-of-page bar shown cleanly without blocking chat or ticket */}
-        <div className="relative z-10 mx-3 mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-2.5 py-1.5 backdrop-blur-md lg:hidden">
+        {/* Mobile non-overlapping status strip without blocking chat or ticket */}
+        <div className="relative z-10 mx-3 mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]/82 px-2.5 py-1.5 backdrop-blur-md lg:hidden">
           <div className="min-w-0 flex-1">
             <span className="font-ticket text-[9px] font-bold uppercase tracking-wider text-[var(--leaf)]">
               ● {meta.badge}
             </span>
             <p className="truncate text-[11px] font-semibold text-[var(--ink)]">{meta.title}</p>
           </div>
-          <button
-            type="button"
-            aria-pressed={reduced}
-            onClick={toggleReduce}
-            className="shrink-0 rounded border border-[var(--border)] bg-[var(--paper)]/90 px-2 py-1 font-ticket text-[10px] font-medium text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-          >
-            {reduced ? 'Animate' : 'Reduce motion'}
-          </button>
         </div>
       </>
     );
@@ -687,26 +662,16 @@ export function LivingKitchen({
       data-kitchen-state={state}
       data-kitchen-mode="compact"
       data-paused={paused ? 'true' : 'false'}
-      className="lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm"
+      className={`lk-root lk-scene-bg ticket-stamp overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm ${paused ? 'scene-paused' : ''}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center">
         <div className="h-32 w-full shrink-0 overflow-hidden border-b border-[var(--border)] sm:h-36 sm:w-[320px] sm:border-b-0 sm:border-r">
           <FullKitchenSvg state={state} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded bg-[var(--leaf)]/15 px-2 py-0.5 font-ticket text-[10px] font-bold uppercase tracking-wider text-[var(--leaf)]">
-              ● {meta.badge}
-            </span>
-            <button
-              type="button"
-              aria-pressed={reduced}
-              onClick={toggleReduce}
-              className="rounded border border-[var(--border)] bg-[var(--paper)] px-2 py-0.5 font-ticket text-[10px] text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-            >
-              {reduced ? 'Resume animation' : 'Reduce animation'}
-            </button>
-          </div>
+          <span className="w-fit rounded bg-[var(--leaf)]/15 px-2 py-0.5 font-ticket text-[10px] font-bold uppercase tracking-wider text-[var(--leaf)]">
+            ● {meta.badge}
+          </span>
           <p className="font-display text-sm font-bold text-[var(--ink)] sm:text-base">
             {meta.title}
           </p>

@@ -124,18 +124,36 @@ export default function ProfilePage() {
     }
   }
 
-  useEffect(() => {
-    fetch('/api/auth/me')
+  function loadProfile() {
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch('/api/auth/me', { signal: controller.signal, cache: 'no-store' })
       .then(async (res) => {
         if (res.status === 401) {
           setUnauth(true);
           return;
         }
+        if (!res.ok) throw new Error('Could not load profile.');
         const json = await res.json();
         if (json.user) setProfile(json.user);
       })
-      .catch(() => setError('Could not load profile.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setError('Profile took too long to load. Please retry.');
+        } else {
+          setError(err instanceof Error ? err.message : 'Could not load profile.');
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setLoading(false);
+      });
+  }
+
+  useEffect(() => {
+    loadProfile();
   }, []);
 
   function toggleAllergen(item: string) {
@@ -186,13 +204,33 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <ProfilePantryScene
+        diet={profile.diet}
+        allergens={profile.allergens}
+        avatarPreset={profile.avatar_preset}
+        hasAvatarUpload={profile.has_avatar_upload}
+        avatarVersion={avatarVersion}
+      />
       <Navbar />
-      <main className="mx-auto max-w-xl px-6 py-10">
+      <main className="relative z-10 mx-auto max-w-xl px-6 py-10">
         {loading ? (
-          <p className="font-ticket text-sm text-[var(--ink-muted)]">Loading profile…</p>
+          <p className="kp-panel rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+            Loading profile…
+          </p>
+        ) : error && !unauth && !profile.email ? (
+          <div className="kp-panel-strong rounded-2xl border border-[var(--chilli)]/40 p-8 text-center shadow-sm">
+            <p className="text-sm font-semibold text-[var(--chilli)]">{error}</p>
+            <button
+              type="button"
+              onClick={() => loadProfile()}
+              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Retry
+            </button>
+          </div>
         ) : unauth ? (
-          <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8 text-center">
+          <div className="kp-panel-strong rounded-2xl border border-dashed border-[var(--border)] p-8 text-center shadow-sm">
             <h1 className="font-display text-2xl font-bold">Sign in to manage your profile</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Set your delivery address, diet, allergens, and default budget.
@@ -213,7 +251,7 @@ export default function ProfilePage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
+          <div className="kp-panel-strong rounded-2xl border border-[var(--border)] p-6 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="kp-avatar-wave shrink-0">
@@ -241,17 +279,7 @@ export default function ProfilePage() {
               </button>
             </div>
 
-            <div className="mt-5">
-              <ProfilePantryScene
-                diet={profile.diet}
-                allergens={profile.allergens}
-                avatarPreset={profile.avatar_preset}
-                hasAvatarUpload={profile.has_avatar_upload}
-                avatarVersion={avatarVersion}
-              />
-            </div>
-
-            <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)] p-3.5">
+            <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)]/75 p-3.5">
               <p className="font-ticket text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                 Your Avatar (Private to your account)
               </p>

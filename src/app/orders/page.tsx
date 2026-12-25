@@ -69,8 +69,12 @@ export default function OrdersPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const sseRef = useRef<EventSource | null>(null);
 
-  useEffect(() => {
-    fetch('/api/orders')
+  function loadOrders() {
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    fetch('/api/orders', { signal: controller.signal })
       .then(async (res) => {
         if (res.status === 401) {
           setUnauth(true);
@@ -85,8 +89,21 @@ export default function OrdersPage() {
         );
         if (firstActive) setSelectedId(firstActive.id);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load orders.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setError('Orders took too long to load. Please retry.');
+        } else {
+          setError(err instanceof Error ? err.message : 'Failed to load orders.');
+        }
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        setLoading(false);
+      });
+  }
+
+  useEffect(() => {
+    loadOrders();
   }, []);
 
   // Subscribe to SSE live tracking for the selected active order
@@ -148,10 +165,11 @@ export default function OrdersPage() {
   const mapStatus: OrderMapStatus = focusedOrder ? focusedOrder.status : 'IDLE';
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <DeliveryMapScene status={mapStatus} etaMinutes={focusedOrder?.eta_minutes ?? null} />
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--turmeric)]">
               Live order tracker
@@ -173,14 +191,10 @@ export default function OrdersPage() {
           </div>
         </div>
 
-        <div className="mt-5">
-          <DeliveryMapScene status={mapStatus} etaMinutes={focusedOrder?.eta_minutes ?? null} />
-        </div>
-
         {loading ? (
-          <div className="mt-6 h-40 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]" />
+          <div className="kp-panel mt-6 h-40 animate-pulse rounded-xl border border-[var(--border)]" />
         ) : unauth ? (
-          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-10 text-center">
+          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-10 text-center shadow-sm">
             <p className="font-display text-lg font-bold">Log in to track your orders</p>
             <Link
               href="/login"
@@ -189,8 +203,19 @@ export default function OrdersPage() {
               Log in
             </Link>
           </div>
+        ) : error && orders.length === 0 ? (
+          <div className="kp-panel-strong mt-6 rounded-2xl border border-[var(--chilli)]/40 p-8 text-center">
+            <p className="font-display text-lg font-bold text-[var(--chilli)]">{error}</p>
+            <button
+              type="button"
+              onClick={() => loadOrders()}
+              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Retry
+            </button>
+          </div>
         ) : orders.length === 0 ? (
-          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-10 text-center">
+          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-10 text-center shadow-sm">
             <p className="font-display text-lg font-bold">No tickets on the pass yet</p>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
               Place your first order in Genie or Explore to watch live SSE tracking here.
@@ -199,7 +224,7 @@ export default function OrdersPage() {
         ) : (
           <div className="mt-6 space-y-4">
             {error && (
-              <div className="rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-2.5 text-sm text-[var(--chilli)]">
+              <div className="kp-panel rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-2.5 text-sm text-[var(--chilli)]">
                 {error}
               </div>
             )}
@@ -216,7 +241,7 @@ export default function OrdersPage() {
               return (
                 <article
                   key={order.id}
-                  className="ticket-stamp rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5 font-ticket text-sm shadow-sm"
+                  className="kp-panel-strong ticket-stamp rounded-xl border border-[var(--border)] p-5 font-ticket text-sm shadow-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>

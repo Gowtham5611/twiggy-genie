@@ -63,16 +63,34 @@ export default function GuestGroupPage() {
   const [addingId, setAddingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  useEffect(() => {
+  function loadGroup() {
     if (!token) return;
-    fetch(`/api/groups/${encodeURIComponent(token)}`)
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch(`/api/groups/${encodeURIComponent(token)}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.message ?? 'Invalid group link.');
         setGroup(json.group);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load group.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setError('Shared ticket took too long to load. Please retry.');
+        } else {
+          setError(err instanceof Error ? err.message : 'Could not load group.');
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setLoading(false);
+      });
+  }
+
+  useEffect(() => {
+    loadGroup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   function toggleAllergen(a: string) {
@@ -113,25 +131,28 @@ export default function GuestGroupPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <GroupTableScene members={group ? group.items.map((i) => i.guest_name) : []} />
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:px-6">
         {loading ? (
-          <p className="font-ticket text-sm text-[var(--ink-muted)]">Loading shared ticket…</p>
+          <p className="kp-panel rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+            Loading shared ticket…
+          </p>
         ) : error || !group ? (
-          <div className="rounded-lg border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-sm text-[var(--chilli)]">
-            {error ?? 'Group order not found.'}
+          <div className="kp-panel-strong rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-sm text-[var(--chilli)]">
+            <p>{error ?? 'Group order not found.'}</p>
+            <button
+              type="button"
+              onClick={() => loadGroup()}
+              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <>
-            {/* Live Shared Dining Table Scene */}
-            <div className="mb-5">
-              <GroupTableScene
-                members={group.items.map((i) => i.guest_name)}
-                title={group.title}
-              />
-            </div>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5">
+            <div className="kp-panel-strong rounded-xl border border-[var(--border)] p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">

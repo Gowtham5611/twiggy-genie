@@ -100,25 +100,23 @@ export default function ConnectPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <ConnectRobotScene connected={Boolean(token)} />
       <Navbar />
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <p className="font-ticket text-xs uppercase tracking-widest text-[var(--chilli)]">
-          Remote MCP · Streamable HTTP
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-bold">Connect Any AI Client</h1>
-        <p className="mt-2 text-sm text-[var(--ink-muted)]">
-          Endpoint: <code className="rounded bg-[var(--paper-elevated)] px-1.5 py-0.5">{mcpUrl}</code>.
-          Generate a fresh isolated test token below and paste the config into MCP Inspector, Cursor, or Claude Desktop.
-        </p>
-
-        {/* Connect-only AI Robot Plug Scene */}
-        <div className="mt-5">
-          <ConnectRobotScene connected={Boolean(token)} />
+      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <div className="kp-panel rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+          <p className="font-ticket text-xs uppercase tracking-widest text-[var(--chilli)]">
+            Remote MCP · Streamable HTTP
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold">Connect Any AI Client</h1>
+          <p className="mt-2 text-sm text-[var(--ink-muted)]">
+            Endpoint: <code className="rounded bg-[var(--paper-elevated)] px-1.5 py-0.5">{mcpUrl}</code>.
+            Generate a fresh isolated test token below and paste the config into MCP Inspector, Cursor, or Claude Desktop.
+          </p>
         </div>
 
         {/* Token generator */}
-        <section className="ticket-stamp mt-6 rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-5">
+        <section className="kp-panel-strong ticket-stamp mt-6 rounded-xl border border-[var(--border)] p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold">1. Mint a 24-hour Test Token</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <select

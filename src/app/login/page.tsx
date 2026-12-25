@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { HatchMood } from '@/components/scenes/AuthHatchScene';
+import { AuthSplashArt, type HatchMood } from '@/components/scenes/AuthHatchScene';
 import { Navbar } from '@/components/Navbar';
 
 const AuthHatchScene = dynamic(
@@ -40,6 +40,7 @@ export default function LoginPage() {
       router.push('/genie');
       router.refresh();
     } catch {
+      setMood('error');
       setError('Network error. Please try again.');
     } finally {
       setLoading(false);
@@ -47,11 +48,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden">
+      <AuthHatchScene mood={mood} />
       <Navbar />
-      <main className="mx-auto max-w-md px-6 py-12">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-6 shadow-sm">
-          <AuthHatchScene mood={mood} />
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:px-6 lg:py-8">
+        {/* Left / Top splash art */}
+        <div className="lg:col-span-6">
+          <AuthSplashArt mood={mood} />
+        </div>
+
+        {/* Right (laptop) / Bottom sheet (phone) rounded form card */}
+        <div className="animate-sheet-up rounded-t-3xl border border-white/25 bg-[var(--paper-elevated)]/95 p-6 shadow-2xl backdrop-blur-md lg:col-span-6 lg:mx-auto lg:w-full lg:max-w-md lg:rounded-3xl lg:p-8">
           <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
             Welcome back
           </p>
@@ -71,7 +78,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm focus:border-[var(--ink)] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-base focus:border-[var(--chilli)] focus:outline-none"
                 placeholder="you@example.com"
               />
             </div>
@@ -91,12 +98,12 @@ export default function LoginPage() {
                   setPassword(e.target.value);
                   setMood('password');
                 }}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm focus:border-[var(--ink)] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-base focus:border-[var(--chilli)] focus:outline-none"
               />
             </div>
 
             {error && (
-              <div className="rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3 py-2 text-sm text-[var(--chilli)]">
+              <div className="rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3.5 py-2 text-sm text-[var(--chilli)]">
                 {error}
               </div>
             )}
@@ -104,7 +111,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-[var(--ink)] px-4 py-2.5 text-sm font-semibold text-[var(--paper)] transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="w-full rounded-xl bg-[var(--chilli)] px-4 py-3 text-base font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {loading ? 'Logging in…' : 'Log in'}
             </button>

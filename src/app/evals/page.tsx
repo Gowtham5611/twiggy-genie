@@ -60,8 +60,12 @@ export default function EvalsPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'latest' | 'v2' | 'baseline'>('latest');
 
-  useEffect(() => {
-    fetch('/api/evals')
+  function loadEvals() {
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch('/api/evals', { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error('Could not load eval reports.');
         const json = await res.json();
@@ -69,25 +73,42 @@ export default function EvalsPage() {
         setV2(json.v2 ?? null);
         setBaseline(json.baseline ?? null);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load evals.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setError('Eval reports took too long to load. Please retry.');
+        } else {
+          setError(err instanceof Error ? err.message : 'Failed to load evals.');
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setLoading(false);
+      });
+  }
+
+  useEffect(() => {
+    loadEvals();
   }, []);
 
   const active =
     tab === 'baseline' && baseline ? baseline : tab === 'v2' && v2 ? v2 : latest;
 
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <EvalsJudgeScene
+        passedCount={active?.task_success_count ?? 0}
+        totalCount={active?.intents_run ?? 0}
+      />
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
               Real End-to-End Benchmarks (Unedited, All Earlier Runs Kept)
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold">Eval Dashboard</h1>
           </div>
-          <div className="flex flex-wrap gap-1 rounded-md border border-[var(--border)] bg-[var(--paper-elevated)] p-1 font-ticket text-xs">
+          <div className="flex flex-wrap gap-1 rounded-md border border-[var(--border)] bg-[var(--paper-elevated)]/90 p-1 font-ticket text-xs">
             <button
               type="button"
               onClick={() => setTab('latest')}
@@ -123,25 +144,29 @@ export default function EvalsPage() {
         </div>
 
         {loading ? (
-          <div className="mt-6 h-48 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)]" />
+          <div className="kp-panel mt-6 h-48 animate-pulse rounded-xl border border-[var(--border)]" />
         ) : error || !active ? (
-          <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper-elevated)] p-8 text-center text-sm text-[var(--ink-muted)]">
-            {error ?? 'No eval report found yet. Run npm run evals to generate one.'}
+          <div className="kp-panel-strong mt-6 rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--ink-muted)]">
+            <p>{error ?? 'No eval report found yet. Run npm run evals to generate one.'}</p>
+            {error && (
+              <button
+                type="button"
+                onClick={() => loadEvals()}
+                className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+              >
+                Retry
+              </button>
+            )}
           </div>
         ) : (
           <>
-            <p className="mt-2 font-ticket text-xs text-[var(--ink-muted)]">
+            <p className="kp-panel mt-3 inline-block rounded-lg border border-[var(--border)] px-3 py-1.5 font-ticket text-xs text-[var(--ink-muted)]">
               Scorer: {active.scorer_version ?? 'v1/v2'} · Run date:{' '}
               {new Date(active.run_date).toLocaleString()} · Models:{' '}
               {Object.entries(active.models_used)
                 .map(([m, n]) => `${m} (${n})`)
                 .join(', ')}
             </p>
-
-            <EvalsJudgeScene
-              passedCount={active.task_success_count}
-              totalCount={active.intents_run}
-            />
 
             <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
@@ -162,7 +187,7 @@ export default function EvalsPage() {
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="ticket-stamp rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 font-ticket"
+                  className="kp-panel-strong ticket-stamp rounded-lg border border-[var(--border)] p-4 font-ticket shadow-sm"
                 >
                   <p className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                     {stat.label}

@@ -561,3 +561,132 @@ body {
     padding-bottom: 0;
   }
 }
+
+/* Shared frosted readable panels sitting over fixed full-screen page backgrounds */
+.kp-panel {
+  background-color: color-mix(in srgb, var(--paper-elevated) 78%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.kp-panel-strong {
+  background-color: color-mix(in srgb, var(--paper-elevated) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Home street scene day/night variables driven by theme (light = day, dark = night) */
+.home-street-bg {
+  --hs-sky-top: #9ad1f5;
+  --hs-sky-bot: #f9ead2;
+  --hs-ground: #e6d6bc;
+  --hs-road: #3f3a36;
+  --hs-night-op: 0;
+  --hs-day-op: 1;
+  --hs-window-op: 0.35;
+  --hs-beam-op: 0.12;
+}
+
+:root[data-theme="dark"] .home-street-bg {
+  --hs-sky-top: #0c1328;
+  --hs-sky-bot: #1f2a4f;
+  --hs-ground: #2a2420;
+  --hs-road: #1f1b18;
+  --hs-night-op: 1;
+  --hs-day-op: 0;
+  --hs-window-op: 0.98;
+  --hs-beam-op: 0.55;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .home-street-bg {
+    --hs-sky-top: #0c1328;
+    --hs-sky-bot: #1f2a4f;
+    --hs-ground: #2a2420;
+    --hs-road: #1f1b18;
+    --hs-night-op: 1;
+    --hs-day-op: 0;
+    --hs-window-op: 0.98;
+    --hs-beam-op: 0.55;
+  }
+}
+
+/* Continuous street rider loop across full-width viewport */
+@keyframes hsRiderLoop {
+  0% {
+    transform: translate3d(-160px, 0, 0);
+  }
+  100% {
+    transform: translate3d(1340px, 0, 0);
+  }
+}
+
+.hs-rider-loop {
+  animation: hsRiderLoop 8.5s linear infinite;
+  will-change: transform;
+}
+
+/* App-splash auth entrance & floating ingredients */
+@keyframes splashRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 42px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes splashFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(8px, -16px, 0) rotate(6deg);
+  }
+}
+
+@keyframes splashFloatAlt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(5deg);
+  }
+  50% {
+    transform: translate3d(-10px, -12px, 0) rotate(-7deg);
+  }
+}
+
+.splash-rise-1 { animation: splashRise 650ms cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.splash-rise-2 { animation: splashRise 780ms 90ms cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.splash-rise-3 { animation: splashRise 860ms 180ms cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.splash-float-a { animation: splashFloatSlow 6s ease-in-out infinite; }
+.splash-float-b { animation: splashFloatAlt 7.2s ease-in-out infinite; }
+.splash-float-c { animation: splashFloatSlow 8.4s 0.4s ease-in-out infinite; }
+
+/* Continuous floating food parade across full-screen Explore backdrop */
+@keyframes paradeDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-8deg); }
+  50% { transform: translate3d(12px, -20px, 0) rotate(8deg); }
+}
+
+@keyframes paradeDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(6deg); }
+  50% { transform: translate3d(-14px, -18px, 0) rotate(-10deg); }
+}
+
+.parade-drift-a { animation: paradeDriftA 7.5s ease-in-out infinite; will-change: transform; }
+.parade-drift-b { animation: paradeDriftB 9s ease-in-out infinite; will-change: transform; }
+
+/* Continuous delivery map rider path */
+@keyframes mapRiderCruise {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(195px, -42px, 0); }
+  55% { transform: translate3d(390px, 14px, 0); }
+  85% { transform: translate3d(585px, -22px, 0); }
+  100% { transform: translate3d(700px, -6px, 0); }
+}
+
+.map-rider-cruise {
+  animation: mapRiderCruise 6.5s ease-in-out infinite;
+  will-change: transform;
+}

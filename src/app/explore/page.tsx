@@ -60,6 +60,7 @@ export default function ExplorePage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10_000);
     fetch(`/api/catalog/restaurants?city=${encodeURIComponent(city)}&limit=30&open_only=true`, {
       signal: controller.signal,
     })
@@ -74,10 +75,56 @@ export default function ExplorePage() {
           ),
         ].sort();
         setCityCuisines(found);
+        setCuisine((cur) => (cur && !found.includes(cur) ? '' : cur));
       })
-      .catch(() => {});
-    return () => controller.abort();
+      .catch(() => {})
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [city]);
+
+  const [reloadTick, setReloadTick] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    const params = new URLSearchParams({ city, limit: '24', open_only: String(openOnly) });
+    if (cuisine) params.set('cuisine', cuisine);
+    if (query.trim()) params.set('query', query.trim());
+    if (vegOnly) params.set('veg_only', 'true');
+    if (jainOnly) params.set('jain_only', 'true');
+    if (maxPrice.trim()) params.set('max_price', maxPrice.trim());
+    if (minRating.trim()) params.set('min_rating', minRating.trim());
+    if (maxEta.trim()) params.set('max_eta_minutes', maxEta.trim());
+
+    setLoading(true);
+    setError(null);
+    fetch(`/api/restaurants?${params.toString()}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message ?? 'Could not load restaurants.');
+        setRestaurants(json.restaurants ?? []);
+        setNote(json.note ?? null);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setError('Restaurants took too long to load. Please retry.');
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Failed to load restaurants.');
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setLoading(false);
+      });
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [city, cuisine, query, vegOnly, jainOnly, maxPrice, minRating, maxEta, openOnly, reloadTick]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -98,61 +145,12 @@ export default function ExplorePage() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/catalog/restaurants?city=${encodeURIComponent(city)}&limit=30&open_only=true`, {
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = await res.json();
-        const found = [
-          ...new Set(
-            ((json.restaurants ?? []) as Array<{ cuisine?: string }>)
-              .map((r) => r.cuisine)
-              .filter((c): c is string => Boolean(c)),
-          ),
-        ].sort();
-        setCityCuisines(found);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [city]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const params = new URLSearchParams({ city, limit: '24', open_only: String(openOnly) });
-    if (cuisine) params.set('cuisine', cuisine);
-    if (query.trim()) params.set('query', query.trim());
-    if (vegOnly) params.set('veg_only', 'true');
-    if (jainOnly) params.set('jain_only', 'true');
-    if (maxPrice.trim()) params.set('max_price', maxPrice.trim());
-    if (minRating.trim()) params.set('min_rating', minRating.trim());
-    if (maxEta.trim()) params.set('max_eta_minutes', maxEta.trim());
-
-    setLoading(true);
-    setError(null);
-    fetch(`/api/restaurants?${params.toString()}`, { signal: controller.signal })
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.message ?? 'Could not load restaurants.');
-        setRestaurants(json.restaurants ?? []);
-        setNote(json.note ?? null);
-      })
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : 'Failed to load restaurants.');
-      })
-      .finally(() => setLoading(false));
-
-    return () => controller.abort();
-  }, [city, cuisine, query, vegOnly, jainOnly, maxPrice, minRating, maxEta, openOnly]);
-
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
+      <ExploreParadeScene activeCuisine={cuisine} />
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
               Safe menus in {city}
@@ -167,25 +165,16 @@ export default function ExplorePage() {
           </Link>
         </div>
 
-        {/* Explore-only Floating Food Parade Scene */}
-        <div className="mt-5">
-          <ExploreParadeScene
-            activeCuisine={cuisine}
-            city={city}
-            onPickCuisine={(next) => setCuisine(next)}
-          />
-        </div>
-
         {/* City-filtered cuisine chips (only cuisines with actual results in this city) */}
         {cityCuisines.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
             <button
               type="button"
               onClick={() => setCuisine('')}
-              className={`rounded-full border px-3 py-1 font-ticket text-xs ${
+              className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
                 cuisine === ''
                   ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
-                  : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)]'
+                  : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)]'
               }`}
             >
               All ({city})
@@ -195,10 +184,10 @@ export default function ExplorePage() {
                 key={c}
                 type="button"
                 onClick={() => setCuisine(c === cuisine ? '' : c)}
-                className={`rounded-full border px-3 py-1 font-ticket text-xs ${
+                className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
                   cuisine === c
                     ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
-                    : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)] hover:border-[var(--ink)]'
+                    : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)] hover:border-[var(--ink)]'
                 }`}
               >
                 {c}
@@ -210,7 +199,7 @@ export default function ExplorePage() {
         {/* Filter bar */}
         <section
           aria-label="Filters"
-          className="mt-6 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-8"
+          className="kp-panel-strong mt-4 grid gap-3 rounded-xl border border-[var(--border)] p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-8"
         >
           <input
             value={query}
@@ -297,8 +286,15 @@ export default function ExplorePage() {
         )}
 
         {error && (
-          <div className="mt-4 rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-3 text-sm text-[var(--chilli)]">
-            {error}
+          <div className="kp-panel-strong mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-3 text-sm text-[var(--chilli)]">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="rounded border border-[var(--chilli)]/50 px-3 py-1 text-xs font-semibold hover:bg-[var(--chilli)]/10"
+            >
+              Retry
+            </button>
           </div>
         )}
 
