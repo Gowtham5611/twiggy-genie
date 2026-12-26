@@ -423,27 +423,88 @@ function FullKitchenSvg({
         <circle cx="178" cy="26" r="5" fill="url(#lkbBrass)" stroke="#14110f" strokeWidth="1.2" />
       </g>
 
-      {/* ── Idle / Simmering Pot on Left Burner ── */}
+      {/* ── Idle / Simmering Pot on Left Burner (Boiling Bubbles + Steam) ── */}
       <g transform="translate(274, 488)">
         <path className="lk-steam" d="M36 -2 Q42 -20 36 -38" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
         <path className="lk-steam lk-delay-1" d="M62 -6 Q56 -24 62 -44" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
+        <circle className="boil-bubble" cx="30" cy="4" r="4" fill="#fffaf0" opacity="0.85" />
+        <circle className="boil-bubble" style={{ animationDelay: '0.55s' }} cx="54" cy="6" r="4.5" fill="#fffaf0" opacity="0.85" />
+        <circle className="boil-bubble" style={{ animationDelay: '1.1s' }} cx="70" cy="3" r="3.5" fill="#fffaf0" opacity="0.8" />
         <rect x="6" y="16" width="82" height="44" rx="10" fill="url(#lkbCopper)" stroke="#1b1917" strokeWidth="2.4" />
         <rect x="0" y="10" width="94" height="10" rx="5" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
         <rect x="34" y="2" width="26" height="8" rx="4" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="1.6" />
       </g>
 
-      {/* ── Right Side Simmering Stockpot & Props (Adds Depth Behind Frosted Ticket) ── */}
-      <g transform="translate(1152, 474)">
+      {/* ── Falling Fresh Ingredients Into Active Wok / Prep Station ── */}
+      <g transform="translate(410, 444)" className="scene-desktop-only">
+        <circle className="veg-drop" cx="0" cy="0" r="5" fill="#2e7d47" stroke="#1b1917" strokeWidth="1.4" />
+        <circle className="veg-drop" style={{ animationDelay: '0.8s' }} cx="16" cy="-6" r="5" fill="#b8291e" stroke="#1b1917" strokeWidth="1.4" />
+        <rect className="veg-drop" style={{ animationDelay: '1.6s' }} x="28" y="-2" width="9" height="9" rx="2" fill="#f2b959" stroke="#1b1917" strokeWidth="1.4" />
+      </g>
+
+      {/* ── Right Side Simmering Stockpot & Props ── */}
+      <g transform="translate(1122, 474)">
         <path className="lk-steam lk-delay-1" d="M48 -4 Q54 -22 48 -40" stroke="var(--lk-steam)" strokeWidth="3.5" strokeLinecap="round" />
+        <circle className="boil-bubble" cx="34" cy="6" r="4" fill="#fffaf0" opacity="0.8" />
+        <circle className="boil-bubble" style={{ animationDelay: '0.7s' }} cx="60" cy="4" r="4.5" fill="#fffaf0" opacity="0.8" />
         <rect x="6" y="20" width="92" height="58" rx="12" fill="#2e3136" stroke="#1b1917" strokeWidth="2.6" />
         <rect x="0" y="12" width="104" height="12" rx="6" fill="url(#lkbSteel)" stroke="#1b1917" strokeWidth="2" />
         <rect x="36" y="2" width="32" height="10" rx="4" fill="#b8291e" stroke="#1b1917" strokeWidth="1.6" />
       </g>
-      {/* Cutting board on far right */}
-      <g transform="translate(1278, 536)">
+
+      {/* ── Staff #2: Prep Chef Chopping Vegetables (Right Station) ── */}
+      <g transform="translate(1238, 356)" data-staff="prep-chef">
+        <g className="lk-bob" style={{ animationDelay: '0.35s' }}>
+          <path d="M16 184 C18 136 40 116 74 116 C108 116 130 136 132 184 Z" fill="#e6f2ea" stroke="#1b1917" strokeWidth="2.6" />
+          <path d="M52 120 L74 146 L96 120 Z" fill="#1e5e39" stroke="#1b1917" strokeWidth="1.8" />
+          <circle cx="74" cy="92" r="27" fill="#e0a980" stroke="#1b1917" strokeWidth="2.4" />
+          <g className="lk-blink" style={{ transformOrigin: '74px 90px' }}>
+            <circle cx="65" cy="90" r="2.8" fill="#1b1917" />
+            <circle cx="83" cy="90" r="2.8" fill="#1b1917" />
+          </g>
+          <path d="M65 101 Q74 109 83 101" stroke="#1b1917" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+          <path d="M46 70 C36 62 42 40 74 38 C106 40 112 62 102 70 Z" fill="#1e5e39" stroke="#1b1917" strokeWidth="2.2" />
+        </g>
+      </g>
+
+      {/* Cutting board + animated chopping knife */}
+      <g transform="translate(1254, 536)">
         <rect x="0" y="0" width="112" height="18" rx="5" fill="#d9a15a" stroke="#1b1917" strokeWidth="2" />
         <circle cx="34" cy="-6" r="8" fill="#c94335" stroke="#1b1917" strokeWidth="1.6" />
         <circle cx="62" cy="-5" r="7" fill="#3a7a52" stroke="#1b1917" strokeWidth="1.6" />
+      </g>
+
+      {/* ── Staff #3: Plating Chef Ringing Service Bell (Far Left Counter Edge) ── */}
+      <g transform="translate(4, 376)" data-staff="plating-chef" className="hidden sm:block">
+        <g className="lk-bob" style={{ animationDelay: '0.8s' }}>
+          <path d="M12 164 C14 122 34 104 62 104 C90 104 110 122 112 164 Z" fill="#fffaf0" stroke="#1b1917" strokeWidth="2.4" />
+          <path d="M44 108 L62 130 L80 108 Z" fill="#c98521" stroke="#1b1917" strokeWidth="1.8" />
+          <circle cx="62" cy="82" r="24" fill="#d3966e" stroke="#1b1917" strokeWidth="2.2" />
+          <circle cx="54" cy="80" r="2.5" fill="#1b1917" />
+          <circle cx="70" cy="80" r="2.5" fill="#1b1917" />
+          <path d="M54 90 Q62 96 70 90" stroke="#1b1917" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M38 62 C30 50 42 32 62 32 C82 32 94 50 86 62 Z" fill="#fffaf0" stroke="#1b1917" strokeWidth="2" />
+        </g>
+        {/* Continuous plating bell */}
+        <g transform="translate(76, 134)">
+          <g className="lk-bell-ring" style={{ transformOrigin: '18px 26px', animationDuration: '1.8s' }}>
+            <path d="M4 24 C4 8 32 8 32 24 Z" fill="url(#lkbBrass)" stroke="#1b1917" strokeWidth="1.8" />
+            <rect x="0" y="24" width="36" height="6" rx="2" fill="#1b1917" />
+          </g>
+        </g>
+      </g>
+
+      {/* ── Waiter Carrying Delivery Bags Walking Across Kitchen ── */}
+      <g transform="translate(120, 488)" className="scene-desktop-only" data-staff="waiter">
+        <g className="waiter-walk">
+          {/* Paper takeaway bags */}
+          <rect x="-8" y="34" width="24" height="28" rx="3" fill="#d99f5e" stroke="#1b1917" strokeWidth="1.8" />
+          <rect x="38" y="30" width="26" height="32" rx="3" fill="#b8291e" stroke="#1b1917" strokeWidth="1.8" />
+          <path d="M43 30 C43 22 59 22 59 30" stroke="#fffaf0" strokeWidth="2" fill="none" />
+          {/* Waiter silhouette */}
+          <circle cx="26" cy="14" r="11" fill="#f3c59f" stroke="#1b1917" strokeWidth="2" />
+          <path d="M12 60 C14 34 38 34 40 60 Z" fill="#2c2420" stroke="#1b1917" strokeWidth="2" />
+        </g>
       </g>
 
       {/* ── Idle / Active Wok Toss & Steam on Right Burner (`x = 384`) ── */}
