@@ -52,10 +52,30 @@ interface EvalReport {
   results: EvalIntentRow[];
 }
 
+interface MtRetestReport {
+  report_id: string;
+  run_date: string;
+  note: string;
+  passed_count: number;
+  total_count: number;
+  results: Array<{
+    id: string;
+    name: string;
+    passed: boolean;
+    violations: string[];
+    model_used: string;
+    fallback_used?: boolean;
+    tool_calls?: number;
+    latency_ms: number;
+    detail: string;
+  }>;
+}
+
 export default function EvalsPage() {
   const [latest, setLatest] = useState<EvalReport | null>(null);
   const [v2, setV2] = useState<EvalReport | null>(null);
   const [baseline, setBaseline] = useState<EvalReport | null>(null);
+  const [mtRetest, setMtRetest] = useState<MtRetestReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'latest' | 'v2' | 'baseline'>('latest');
@@ -72,6 +92,7 @@ export default function EvalsPage() {
         setLatest(json.latest ?? null);
         setV2(json.v2 ?? null);
         setBaseline(json.baseline ?? null);
+        setMtRetest(json.mtRetest ?? null);
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -101,7 +122,7 @@ export default function EvalsPage() {
       />
       <Navbar />
       <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)] px-5 py-4 shadow-sm">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
               Real End-to-End Benchmarks (Unedited, All Earlier Runs Kept)
@@ -160,7 +181,7 @@ export default function EvalsPage() {
           </div>
         ) : (
           <>
-            <p className="kp-panel mt-3 inline-block rounded-lg border border-[var(--border)] px-3 py-1.5 font-ticket text-xs text-[var(--ink-muted)]">
+            <p className="mt-3 inline-block rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] px-3 py-1.5 font-ticket text-xs text-[var(--ink-muted)] shadow-sm">
               Scorer: {active.scorer_version ?? 'v1/v2'} · Run date:{' '}
               {new Date(active.run_date).toLocaleString()} · Models:{' '}
               {Object.entries(active.models_used)
@@ -187,7 +208,7 @@ export default function EvalsPage() {
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="kp-panel-strong ticket-stamp rounded-lg border border-[var(--border)] p-4 font-ticket shadow-sm"
+                  className="ticket-stamp rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 font-ticket shadow-sm"
                 >
                   <p className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                     {stat.label}
@@ -196,6 +217,49 @@ export default function EvalsPage() {
                 </div>
               ))}
             </section>
+
+            {mtRetest && mtRetest.results.length > 0 && (
+              <section className="mt-6 rounded-xl border border-[var(--leaf)]/40 bg-[var(--paper-elevated)] p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">
+                      New Dated Multi-Turn Retest ({mtRetest.report_id})
+                    </h2>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      {new Date(mtRetest.run_date).toLocaleString()} · {mtRetest.note}
+                    </p>
+                  </div>
+                  <span className="rounded bg-[var(--leaf)]/15 px-2.5 py-1 font-ticket text-xs font-bold text-[var(--leaf)]">
+                    {mtRetest.passed_count}/{mtRetest.total_count} PASS
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {mtRetest.results.map((mt) => (
+                    <div
+                      key={mt.id}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--paper)] p-3 font-ticket text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{mt.name}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${
+                            mt.passed
+                              ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                              : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                          }`}
+                        >
+                          {mt.passed ? 'PASS' : 'FAIL'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[var(--ink-muted)]">
+                        {mt.detail} · {mt.model_used}
+                        {mt.fallback_used ? ' (fallback)' : ''} · {mt.latency_ms}ms
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {active.multi_turn_results && active.multi_turn_results.length > 0 && (
               <section className="mt-6">
