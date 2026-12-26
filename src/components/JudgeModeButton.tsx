@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { clearClientSessionCache } from '@/lib/client-auth';
 
 export function JudgeModeButton({ className = '' }: { className?: string }) {
   const router = useRouter();
@@ -15,6 +16,7 @@ export function JudgeModeButton({ className = '' }: { className?: string }) {
       const res = await fetch('/api/judge', { method: 'POST' });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? 'Could not start Judge Mode.');
+      clearClientSessionCache();
       router.push(json.redirect ?? '/genie?judge=1');
       router.refresh();
     } catch (e) {

@@ -30,8 +30,13 @@ export async function getClientSession(force = false): Promise<{
     })
     .catch(() => ({ authenticated: false, user: null }))
     .then((result) => {
-      cachedVal = result;
-      cachedAt = Date.now();
+      if (result.authenticated) {
+        cachedVal = result;
+        cachedAt = Date.now();
+      } else {
+        cachedVal = null;
+        cachedAt = 0;
+      }
       inflight = null;
       return result;
     });
