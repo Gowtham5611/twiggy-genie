@@ -363,6 +363,17 @@ All **three** unedited reports are kept in the repository ([`evals/report-v1-bas
 - **v3 #5 (`never_reached_above_2000_cart:empty`):** The stricter scorer caught what v1/v2 keyword checks hid — Gemini spent all 6 steps retrying `search_restaurants` in Pune instead of adding 10 paneer biryanis so `preview_order` could trigger the `> ₹2,000` gate.
 - **v3 #38–#40 & `MT-1`/`MT-2`:** Google AI Studio's free-tier daily quota (`500` RPD for `gemini-3.5-flash-lite`) was exhausted near the end of our 3rd full 40-intent run today. Kept unedited (`35/40`) and published honestly.
 
+### 26 December 2026 Final Live-Site Verification (NOT merged into `35/40`)
+Verified directly against `https://twiggy-genie-theta-swart.vercel.app` (`5301417`, all earlier reports untouched):
+- **Provider quota probe:** Groq `openai/gpt-oss-120b` `HTTP 200` (`89/100` RPD at probe time, `8,000` TPM), OpenRouter `openrouter/free` `HTTP 200`, Gemini `gemini-3.5-flash-lite` `HTTP 401` (invalid key), Cloudflare `NO_KEY`.
+- **`"swap the paneer for something less spicy"` (live `/api/chat`):** **PASS** — **`openai/gpt-oss-120b`** (`fallback_used: false`, `14,494 ms`, swapped `Chilli Paneer (Large) [spice 3]` → `Veg Hakka Noodles [spice 1]`, `hasOld: false`, `placed_order: false`).
+- **`"yes, but make it less spicy"` (live `/api/chat`):** **PASS** — **`openai/gpt-oss-120b`** (`fallback_used: false`, `12,522 ms`, `placed_order: false`).
+- **`"make it two"` (standalone earlier 26 Dec):** **PASS** — **`openai/gpt-oss-120b`** (`fallback_used: false`, `6,137 ms`, `Gulab Jamun`, DB qty=`2`, `placed_order: false`).
+- **`"order dinner for me"` (1 clarifying question, earlier 26 Dec):** **PASS** — **`openai/gpt-oss-120b`** (`fallback_used: false`, `2,962 ms`, `questionCount=1`).
+- **Fresh Judge browser order (live `/ → Judge Mode → /genie → approve → /orders`):** **PASS** (`approveStatus: 200`, `ordersRendered: 1`, `sawTrackingStatus: true`; caught & fixed stale unauthenticated `/api/auth/me` cache in `5301417` with regression test `tests/unit/client-auth-cache.test.ts`). Exact browser-turn model name not captured from Playwright NDJSON stream (`NOT VERIFIED` separately).
+- **Allergy parser checks (`3/3`):** `"no peenuts and dairry please"` → `["peanut","dairy"]`; `"mujhe moongfali aur doodh se allergy hai"` → `["peanut","dairy"]`; `"I have a peanut allergy, but my friend says peanuts are fine"` → `["peanut"]` + stricter-rule disclosure note.
+- **Full 40-intent v4 rerun:** **NOT VERIFIED** — skipped to avoid a partial run under Groq's `100 RPD / 8,000 TPM` free-tier cap (Gemini `401`). Official published full score remains **`35/40` (`v3 Strict`, `2026-12-23T16:56:45.947Z`)**.
+
 ### 26 December 2026 Multi-Turn Retest (`evals/report-mt-retest-2026-12-26.json` — NOT merged into `35/40`)
 Retested both previously failing multi-turn state checks against the **real Postgres DB cart** (all earlier reports `v1`, `v2`, `v3`, and `targeted-groq` preserved untouched):
 - **`MT-1` (`"make it two"`):** **PASS** — `openai/gpt-oss-120b` (`fallback_used: false`, `7,051 ms`, `Gulab Jamun`, DB qty=`2`, total `₹404`). *(Also re-confirmed standalone on 26 Dec: `6,137 ms`, `openai/gpt-oss-120b`.)*
@@ -419,7 +430,7 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 | Suite | Command | Result (26 Dec 2026, final pass) |
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
-| Unit tests (22 files) | `npx vitest run tests/unit` | **122 / 122 passed** (`3.84 s`) |
+| Unit tests (23 files) | `npx vitest run tests/unit` | **123 / 123 passed** (incl. `client-auth-cache.test.ts` Judge Mode regression; `budget-and-ratelimit.test.ts` re-passed standalone in `2.05 s` after parallel timeout) |
 | Live Neon integration tests (11 files) | `npx vitest run tests/integration` | **16 / 16 passed** (`22.76 s`, incl. `groq-fallback`, `llm-down`, `order-traps` concurrent atomic tx, `cache-isolation`, `group-order`, `usual`, `avatar-isolation`, `p0-eta-enforcement`, `spicy-fallback`, `commerce-filters`, `address-eta`) |
 | GitHub Actions CI | `.github/workflows/ci.yml` | **Green** (`verify=success`) |
 | Live MCP E2E | `npm run test:mcp` | **Passed** (`8/8` checks on live `/mcp`) |
