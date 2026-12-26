@@ -427,17 +427,19 @@ Added strictly separated, cookie-free/auth-free public endpoints (`GET /api/cata
 
 ## Tests
 
-| Suite | Command | Result (26 Dec 2026, final pass) |
+| Suite | Command | Result (27 Dec 2026, final evidence pass) |
 |---|---|---|
 | TypeScript strict check | `npm run typecheck` | **0 errors** |
-| Unit tests (23 files) | `npx vitest run tests/unit` | **123 / 123 passed** (incl. `client-auth-cache.test.ts` Judge Mode regression; `budget-and-ratelimit.test.ts` re-passed standalone in `2.05 s` after parallel timeout) |
-| Live Neon integration tests (11 files) | `npx vitest run tests/integration` | **16 / 16 passed** (`22.76 s`, incl. `groq-fallback`, `llm-down`, `order-traps` concurrent atomic tx, `cache-isolation`, `group-order`, `usual`, `avatar-isolation`, `p0-eta-enforcement`, `spicy-fallback`, `commerce-filters`, `address-eta`) |
+| Unit tests (24 files) | `npx vitest run tests/unit` | **126 / 126 passed** (incl. `evidence-parser-fixes.test.ts` for `peanutt`, `gluetn`, `mat daalna/dalna/daaliye` and `client-auth-cache.test.ts` Judge Mode regression) |
+| Live Neon integration tests (11 files) | `npx vitest run tests/integration` | **16 / 16 passed** (incl. `groq-fallback`, `llm-down`, `order-traps` concurrent atomic tx, `cache-isolation`, `group-order`, `usual`, `avatar-isolation`, `p0-eta-enforcement`, `spicy-fallback`, `commerce-filters`, `address-eta`) |
+| 30 adversarial guardrail traps | Evidence script (27 Dec 2026) | **30 / 30 passed** (after fixing 3 parser edge cases; 0 safety/confirmation/injection bypasses) |
 | GitHub Actions CI | `.github/workflows/ci.yml` | **Green** (`verify=success`) |
 | Live MCP E2E | `npm run test:mcp` | **Passed** (`8/8` checks on live `/mcp`) |
+| Live MCP Inspector CLI | `@modelcontextprotocol/inspector --cli` | **Passed** (`8/8` tools on live `/mcp`; redacted output in `docs/mcp-inspector-cli-output.txt`) |
 | 15 fresh external MCP tasks | `npx tsx scripts/test-mcp-15-hidden.ts` | **15 / 15 passed** on live `/mcp` |
-| Footer, Demo Login, 2-User Group & Quick Order | Playwright (`380×800` & `1366×650`, light & dark) | **Passed:** footer on 9 non-Genie pages & hidden on `/genie`, `14/14` links resolve, `navTop=0` & `noOverflow=true`, Demo Login → `/genie`, 2-user group link (`201` / `401` guest checkout blocked), Quick Mode order → approve `200` → rendered on `/orders` |
-| Secret scan (full git history) | `git log -p --all` regex scan | **0 real secrets** (2 matches: `.env.example` placeholder & doc mention) |
-| Lighthouse mobile (`next start`, prior `page-animations` pass) | `docs/lighthouse-pages-mobile.json` | `/` **99** · `/login` **96** · `/connect` **91** · `/evals` **89** · `/genie` **86** · `/explore` **84** · `/orders` **81** · `/group` **81** · `/profile` **76** (`A11y 95–100`, `BP 96`) |
+| Live `380×800` & laptop layouts, Demo Login & Quick Order | Playwright (`e3daf21`) | **Passed:** all 9 routes (`noHorizontalScroll`, `navTop=0`, all scene backdrops present), Demo Login → `/genie`, Quick Mode order → approve → rendered on `/orders` |
+| Secret scan (full git history) | `git log -p --all` regex scan | **0 matches** (`TOTAL_SECRET_MATCHES: 0`) |
+| Lighthouse mobile (`next start`, `animation-polish`) | `docs/lighthouse-{home,genie}-anim-polish.json` | `/` **Perf 100 · A11y 96 · BP 96** (`CLS 0`, `TBT 60 ms`) · `/genie` **Perf 81 · A11y 100 · BP 96** (`CLS 0.162`, `TBT 90 ms`) |
 | Production build | `npm run build` | **43 routes compiled, 0 errors** |
 | Study & Interview Guide | [`STUDY.md`](./STUDY.md) | Quick Mode, provider fallback, confirmation ID, ask-vs-act, real eval failure & fix + 20 interview Q&As |
 

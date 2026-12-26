@@ -1,4 +1,4 @@
-=== MCP Inspector CLI Verification (2026-12-25T07:43:36.789Z) ===
+=== MCP Inspector CLI Verification (2026-12-26T21:06:05.666Z) ===
 Target: https://twiggy-genie-theta-swart.vercel.app/mcp
 1. POST /api/eval/token -> HTTP 201, token=twg_[REDACTED]
 2. tools/list -> exit 0, count=8, tools=[search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order]
@@ -7,6 +7,6 @@ Target: https://twiggy-genie-theta-swart.vercel.app/mcp
 5. add_to_cart -> exit 0, total=₹439
 6. view_cart -> exit 0, items=1, total=₹439
 7. preview_order -> exit 0, cfm=cfm_[REDACTED], total=₹439
-8. place_order -> exit 0, orderId=1ec4346c-aa33-451d-8ee1-a3acefcffdc8, status=PLACED, total=₹439
+8. place_order -> exit 0, orderId=658d17f1-d42e-4ed9-b803-fe9b1851e3b3, status=PLACED, total=₹439
 9. track_order -> exit 0, status=PLACED, eta=19m
 10. cancel_order -> exit 0, status=CANCELLED

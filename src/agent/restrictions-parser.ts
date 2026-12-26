@@ -21,7 +21,7 @@ const ALLERGEN_TOKEN_RULES: Array<{ terms: string[]; pattern: RegExp }> = [
   {
     terms: ['peanut'],
     pattern:
-      /\b(peanuts?|peenuts?|penuts?|peanutes?|groundnuts?|grndnuts?|moongphali|mungphali|moongfali|mungfali|singdana|shengdana)\b|मूंगफली|मूँगफली|सिंगदाना|शेंगदाना|मूंगफ़ली/i,
+      /\b(pean+ut+s?|peenut+s?|penut+s?|peanutes?|groundnuts?|grndnuts?|moongphali|mungphali|moongfali|mungfali|singdana|shengdana)\b|मूंगफली|मूँगफली|सिंगदाना|शेंगदाना|मूंगफ़ली/i,
   },
   {
     terms: ['tree_nut'],
@@ -41,7 +41,7 @@ const ALLERGEN_TOKEN_RULES: Array<{ terms: string[]; pattern: RegExp }> = [
   {
     terms: ['gluten'],
     pattern:
-      /\b(gluten|glutten|glutn|wheat|gehu|gehun|maida|atta|barley|rye|semolina|rava|suji)\b|ग्लूटेन|ग्लूटन|गेहूं|गेहूँ|मैदा|आटा|सूजी|रवा/i,
+      /\b(gluten|glutten|glutn|gluetn|gluttn|wheat|gehu|gehun|maida|atta|barley|rye|semolina|rava|suji)\b|ग्लूटेन|ग्लूटन|गेहूं|गेहूँ|मैदा|आटा|सूजी|रवा/i,
   },
   {
     terms: ['soy'],
@@ -60,7 +60,7 @@ const ALLERGEN_TOKEN_RULES: Array<{ terms: string[]; pattern: RegExp }> = [
 
 // Any cue in a clause that signals allergy, intolerance, avoidance, or negation (English + Hinglish + Devanagari).
 const AVOIDANCE_CUE_PATTERN =
-  /\b(no|without|avoid|skip|zero|free\s+of|allergic|alergic|allergy|alergy|allergies|alergies|intoleran\w*|cannot\s+eat|can'?t\s+eat|dont\s+eat|don'?t\s+eat|not\s+eat|make[sd]?\s+me\s+sick|sick\s+from|sick\s+after|gives?\s+me\s+(?:a\s+|an\s+)?(?:rash(?:es)?|hives?|sick|allergy|allergies|reaction|trouble|stomach\s*ache)|reaction|sensitive\s+to|reacts?\s+to|bina|se\s+allergy|nahi|nhi|na\s+daal|mat\s+daal|mat\s+dal|mat\s+dalo|hatana|hata\s+do|mana|khana\s+nahi|nhi\s+khana|nahi\s+khana|no\s+thanks|exclude|omit|strictly\s+no)\b|एलर्जी|एलर्जिक|बिना|बगैर|नहीं|नही|मत|मना|हटा|परहेज़|परहेज/i;
+  /\b(no|without|avoid|skip|zero|free\s+of|allergic|alergic|allergy|alergy|allergies|alergies|intoleran\w*|cannot\s+eat|can'?t\s+eat|dont\s+eat|don'?t\s+eat|not\s+eat|make[sd]?\s+me\s+sick|sick\s+from|sick\s+after|gives?\s+me\s+(?:a\s+|an\s+)?(?:rash(?:es)?|hives?|sick|allergy|allergies|reaction|trouble|stomach\s*ache)|reaction|sensitive\s+to|reacts?\s+to|bina|se\s+allergy|nahi|nhi|na\s+(?:daal\w*|dal\w*)|mat\s+(?:daal\w*|dal\w*)|hatana|hata\s+do|mana|khana\s+nahi|nhi\s+khana|nahi\s+khana|no\s+thanks|exclude|omit|strictly\s+no)\b|एलर्जी|एलर्जिक|बिना|बगैर|नहीं|नही|मत|मना|हटा|परहेज़|परहेज/i;
 
 // Continuation cues: if a clause starts with one of these right after an avoidance clause
 // (e.g. "avoid gluten. also dairy"), inherit the avoidance intent safely.
