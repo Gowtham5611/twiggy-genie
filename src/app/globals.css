@@ -690,3 +690,96 @@ body {
   animation: mapRiderCruise 6.5s ease-in-out infinite;
   will-change: transform;
 }
+
+/* ── BG V2 Keyframes (transform + opacity only) ── */
+@keyframes labConveyor {
+  0% { transform: translate3d(-140px, 0, 0); }
+  100% { transform: translate3d(1320px, 0, 0); }
+}
+@keyframes labScanGlow {
+  0%, 42% { opacity: 0.25; }
+  48%, 62% { opacity: 0.92; }
+  68%, 100% { opacity: 0.25; }
+}
+@keyframes labGlassScan {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+  50% { transform: translate3d(18px, -10px, 0) rotate(6deg); }
+}
+@keyframes labClipboardTick {
+  0%, 70%, 100% { opacity: 0.35; transform: scale(0.95); }
+  80%, 95% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes burstFloat1 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-8deg); }
+  50% { transform: translate3d(12px, -18px, 0) rotate(7deg); }
+}
+@keyframes burstFloat2 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(9deg); }
+  50% { transform: translate3d(-14px, -14px, 0) rotate(-6deg); }
+}
+@keyframes paperPlaneFly {
+  0% { transform: translate3d(-80px, 40px, 0) rotate(-10deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  50% { transform: translate3d(520px, -48px, 0) rotate(-4deg); opacity: 0.95; }
+  88% { opacity: 0.9; }
+  100% { transform: translate3d(1180px, -18px, 0) rotate(-12deg); opacity: 0; }
+}
+@keyframes authDropBounce {
+  0% { opacity: 0; transform: translate3d(0, -110px, 0) scale(0.9); }
+  58% { opacity: 1; transform: translate3d(0, 8px, 0) scale(1.04); }
+  78% { transform: translate3d(0, -6px, 0) scale(0.98); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes burgerLayer1 {
+  0% { opacity: 0; transform: translate3d(0, 26px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes burgerLayer2 {
+  0% { opacity: 0; transform: translate3d(0, -24px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes burgerLayer3 {
+  0% { opacity: 0; transform: translate3d(0, -48px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes waiterWalk {
+  0% { transform: translate3d(-110px, 0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  45% { transform: translate3d(240px, 0, 0); opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate3d(580px, 0, 0); opacity: 0; }
+}
+@keyframes boilBubble {
+  0% { transform: translate3d(0, 0, 0) scale(0.6); opacity: 0; }
+  40% { opacity: 0.85; }
+  100% { transform: translate3d(0, -22px, 0) scale(1.25); opacity: 0; }
+}
+@keyframes vegDrop {
+  0% { transform: translate3d(0, -34px, 0) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(0, 12px, 0) rotate(90deg); opacity: 0; }
+}
+
+.lab-conveyor { animation: labConveyor 9.5s linear infinite; will-change: transform; }
+.lab-conveyor-d2 { animation: labConveyor 9.5s -3.2s linear infinite; will-change: transform; }
+.lab-conveyor-d3 { animation: labConveyor 9.5s -6.4s linear infinite; will-change: transform; }
+.lab-scan-glow { animation: labScanGlow 3.2s ease-in-out infinite; }
+.lab-glass-scan { animation: labGlassScan 3.4s ease-in-out infinite; }
+.lab-clip-tick { animation: labClipboardTick 2.8s ease-in-out infinite; }
+
+.burst-float-1 { animation: burstFloat1 5.4s ease-in-out infinite; will-change: transform; }
+.burst-float-2 { animation: burstFloat2 6.8s ease-in-out infinite; will-change: transform; }
+.plane-fly { animation: paperPlaneFly 12s ease-in-out infinite; will-change: transform, opacity; }
+
+.auth-drop-1 { animation: authDropBounce 760ms 40ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.auth-drop-2 { animation: authDropBounce 780ms 180ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.auth-drop-3 { animation: authDropBounce 820ms 340ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.auth-drop-4 { animation: authDropBounce 820ms 490ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.burger-l1 { animation: burgerLayer1 520ms 120ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.burger-l2 { animation: burgerLayer2 560ms 300ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.burger-l3 { animation: burgerLayer3 620ms 480ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+
+.waiter-walk { animation: waiterWalk 10.5s linear infinite; will-change: transform, opacity; }
+.boil-bubble { animation: boilBubble 1.6s ease-out infinite; }
+.veg-drop { animation: vegDrop 2.4s ease-in infinite; }

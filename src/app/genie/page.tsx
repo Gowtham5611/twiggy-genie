@@ -8,6 +8,7 @@ import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
 import type { KitchenSceneState } from '@/components/LivingKitchen';
 import { Navbar } from '@/components/Navbar';
+import { getClientSession } from '@/lib/client-auth';
 
 const LivingKitchen = dynamic(
   () => import('@/components/LivingKitchen').then((m) => m.LivingKitchen),
@@ -269,31 +270,37 @@ export default function GeniePage() {
   useEffect(() => {
     const initialId =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('c') : null;
-    loadConversation(initialId)
+    void getClientSession()
+      .then(async (sess) => {
+        if (!sess.authenticated) {
+          setUnauth(true);
+          return;
+        }
+        const u = sess.user as {
+          avatar_preset?: string | null;
+          has_avatar_upload?: boolean;
+          diet?: string;
+        } | null;
+        if (u) {
+          setUserAvatar({
+            preset: u.avatar_preset ?? null,
+            hasUpload: Boolean(u.has_avatar_upload),
+          });
+          setUserDiet(typeof u.diet === 'string' ? u.diet : null);
+        }
+
+        await loadConversation(initialId);
+
+        fetch('/api/orders/usual?include_blocked=true')
+          .then(async (res) => {
+            if (!res.ok) return;
+            const json = await res.json();
+            setUsuals(json.usuals ?? []);
+          })
+          .catch(() => {});
+      })
       .catch(() => setError('Could not load Genie chat.'))
       .finally(() => setLoading(false));
-
-    fetch('/api/orders/usual?include_blocked=true')
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = await res.json();
-        setUsuals(json.usuals ?? []);
-      })
-      .catch(() => {});
-
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json.user) {
-          setUserAvatar({
-            preset: json.user.avatar_preset,
-            hasUpload: json.user.has_avatar_upload,
-          });
-          setUserDiet(typeof json.user.diet === 'string' ? json.user.diet : null);
-        }
-      })
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -677,23 +684,23 @@ export default function GeniePage() {
           </div>
         </main>
       ) : unauth ? (
-        <main className="relative z-10 mx-auto max-w-lg px-6 py-20 text-center">
-          <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/88 p-8 shadow-lg backdrop-blur-md">
+        <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pb-20 lg:justify-center lg:items-end lg:px-8 lg:pb-8">
+          <div className="w-full max-w-md rounded-2xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/90 p-6 text-center shadow-xl backdrop-blur-md">
             <h1 className="font-display text-2xl font-bold">Log in to order with Genie</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Genie connects to our remote <code>/mcp</code> server using your personal token so
               your diet, allergen, and budget guards are enforced on every tool call.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-5 flex justify-center gap-3">
               <Link
                 href="/login"
-                className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+                className="rounded-md bg-[var(--ink)] px-5 py-2 text-sm font-semibold text-[var(--paper)]"
               >
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="rounded-md border border-[var(--border)] px-4 py-2 text-sm font-semibold"
+                className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-5 py-2 text-sm font-semibold"
               >
                 Sign up
               </Link>

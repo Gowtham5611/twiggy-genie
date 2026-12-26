@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserAvatar } from '@/components/UserAvatar';
+import { clearClientSessionCache, getClientSession } from '@/lib/client-auth';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
@@ -36,19 +37,10 @@ export function Navbar() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!active) return;
-        if (!res.ok) {
-          setUser(null);
-          return;
-        }
-        const json = await res.json();
-        setUser(json.user ?? null);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      });
+    void getClientSession(false).then((sess) => {
+      if (!active) return;
+      setUser(sess.authenticated ? (sess.user as unknown as HeaderUser) : null);
+    });
     return () => {
       active = false;
     };
@@ -58,6 +50,7 @@ export function Navbar() {
     setLoggingOut(true);
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
+      clearClientSessionCache();
       setUser(null);
       setOpen(false);
       router.push('/');

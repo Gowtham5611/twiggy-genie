@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { DishArt } from '@/components/DishArt';
 import { Navbar } from '@/components/Navbar';
+import { getClientSession } from '@/lib/client-auth';
 
 const ExploreParadeScene = dynamic(
   () => import('@/components/scenes/ExploreParadeScene').then((m) => m.ExploreParadeScene),
@@ -136,13 +137,16 @@ export default function ExplorePage() {
       if (c) setCuisine(c);
       if (ci && (CITIES as readonly string[]).includes(ci)) setCity(ci);
     }
-    fetch('/api/cart')
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json.cart) setCart(json.cart);
-      })
-      .catch(() => {});
+    void getClientSession().then((sess) => {
+      if (!sess.authenticated) return;
+      fetch('/api/cart')
+        .then(async (res) => {
+          if (!res.ok) return;
+          const json = await res.json();
+          if (json.cart) setCart(json.cart);
+        })
+        .catch(() => {});
+    });
   }, []);
 
   return (
