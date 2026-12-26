@@ -1,16 +1,10 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { PRESET_AVATARS, PresetAvatarArt, UserAvatar } from '@/components/UserAvatar';
-
-const ProfilePantryScene = dynamic(
-  () => import('@/components/scenes/ProfilePantryScene').then((m) => m.ProfilePantryScene),
-  { ssr: false },
-);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -204,82 +198,111 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <ProfilePantryScene
-        diet={profile.diet}
-        allergens={profile.allergens}
-        avatarPreset={profile.avatar_preset}
-        hasAvatarUpload={profile.has_avatar_upload}
-        avatarVersion={avatarVersion}
-      />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-xl px-6 py-10">
+      <main className="ui-shell py-10 sm:py-12">
         {loading ? (
-          <p className="kp-panel rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+          <div className="ui-card p-6 font-ticket text-sm text-[var(--ink-muted)]">
             Loading profile…
-          </p>
+          </div>
         ) : error && !unauth && !profile.email ? (
-          <div className="kp-panel-strong rounded-2xl border border-[var(--chilli)]/40 p-8 text-center shadow-sm">
+          <div className="ui-card border-[var(--chilli)]/40 p-8 text-center">
             <p className="text-sm font-semibold text-[var(--chilli)]">{error}</p>
             <button
               type="button"
               onClick={() => loadProfile()}
-              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+              className="ui-btn-secondary mt-4"
             >
               Retry
             </button>
           </div>
         ) : unauth ? (
-          <div className="kp-panel-strong rounded-2xl border border-dashed border-[var(--border)] p-8 text-center shadow-sm">
+          <div className="ui-card mx-auto max-w-lg p-10 text-center">
             <h1 className="font-display text-2xl font-bold">Sign in to manage your profile</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Set your delivery address, diet, allergens, and default budget.
             </p>
             <div className="mt-6 flex justify-center gap-3">
-              <Link
-                href="/login"
-                className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-              >
+              <Link href="/login" className="ui-btn-primary">
                 Log in
               </Link>
-              <Link
-                href="/signup"
-                className="rounded-md border border-[var(--border)] px-4 py-2 text-sm font-semibold"
-              >
+              <Link href="/signup" className="ui-btn-secondary">
                 Sign up
               </Link>
             </div>
           </div>
         ) : (
-          <div className="kp-panel-strong rounded-2xl border border-[var(--border)] p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="kp-avatar-wave shrink-0">
-                  <UserAvatar
-                    preset={profile.avatar_preset}
-                    hasUpload={profile.has_avatar_upload}
-                    size={56}
-                    cacheKey={avatarVersion}
-                  />
-                </div>
-                <div>
-                  <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-                    Safety Profile
-                  </p>
-                  <h1 className="mt-0.5 font-display text-2xl font-bold">{profile.name || 'Your Profile'}</h1>
-                  <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onLogout}
-                className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)]/10"
-              >
-                Log out
-              </button>
-            </div>
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left column: Avatar & Safety Summary */}
+            <aside className="ui-card h-fit p-6 lg:col-span-4">
+              <div className="flex flex-col items-center text-center">
+                <UserAvatar
+                  preset={profile.avatar_preset}
+                  hasUpload={profile.has_avatar_upload}
+                  size={84}
+                  cacheKey={avatarVersion}
+                />
+                <h1 className="mt-3 font-display text-2xl font-bold">
+                  {profile.name || 'Your Profile'}
+                </h1>
+                <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
 
-            <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)]/75 p-3.5">
+                <dl className="mt-5 w-full space-y-2.5 border-t border-[var(--border)] pt-4 text-left font-ticket text-xs">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">Diet</dt>
+                    <dd className="rounded bg-[var(--leaf)]/15 px-2 py-0.5 font-bold uppercase text-[var(--leaf)]">
+                      {profile.diet}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">City</dt>
+                    <dd className="font-semibold">{profile.city}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">Default budget</dt>
+                    <dd className="font-semibold">
+                      {profile.default_budget ? `₹${profile.default_budget}` : 'None'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--ink-muted)]">Blocked allergens</dt>
+                    <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                      {profile.allergens.length === 0 ? (
+                        <span className="text-[var(--ink-muted)]">None selected</span>
+                      ) : (
+                        profile.allergens.map((a) => (
+                          <span
+                            key={a}
+                            className="rounded-full bg-[var(--chilli)]/15 px-2 py-0.5 font-semibold text-[var(--chilli)]"
+                          >
+                            {a}
+                          </span>
+                        ))
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="ui-btn-secondary mt-6 w-full text-sm text-[var(--chilli)] hover:border-[var(--chilli)]"
+                >
+                  Log out
+                </button>
+              </div>
+            </aside>
+
+            {/* Right column: Settings Form */}
+            <div className="ui-card p-6 lg:col-span-8">
+              <div className="border-b border-[var(--border)] pb-4">
+                <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+                  Account settings
+                </p>
+                <h2 className="mt-0.5 font-display text-2xl font-bold">Safety &amp; delivery</h2>
+              </div>
+
+              <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--paper)] p-4">
               <p className="font-ticket text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                 Your Avatar (Private to your account)
               </p>
@@ -441,11 +464,12 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-md bg-[var(--ink)] px-4 py-2.5 text-sm font-semibold text-[var(--paper)] hover:opacity-90 disabled:opacity-50"
+                className="ui-btn-primary w-full"
               >
                 {saving ? 'Saving…' : 'Save safety profile'}
               </button>
             </form>
+            </div>
           </div>
         )}
       </main>

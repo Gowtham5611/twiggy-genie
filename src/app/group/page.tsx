@@ -1,15 +1,10 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import { MediaBackdrop } from '@/components/MediaBackdrop';
 import { Navbar } from '@/components/Navbar';
 import { getClientSession } from '@/lib/client-auth';
-
-const GroupTableScene = dynamic(
-  () => import('@/components/scenes/GroupTableScene').then((m) => m.GroupTableScene),
-  { ssr: false },
-);
 
 interface RestOption {
   id: string;
@@ -187,50 +182,76 @@ export default function GroupOrganiserPage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <GroupTableScene members={unauth ? [] : groups.slice(0, 6).map((g) => g.title)} />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <div className="kp-panel rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
-          <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-            Order together · Share a private table link
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold">Group Orders</h1>
-        </div>
 
+      {/* Friends-dining video header */}
+      <section className="relative flex min-h-[220px] items-end overflow-hidden sm:min-h-[250px]">
+        <MediaBackdrop
+          name="group"
+          overlayClassName="bg-gradient-to-t from-black/80 via-black/48 to-black/30"
+        />
+        <div className="ui-shell relative z-10 flex flex-wrap items-end justify-between gap-4 py-8 text-white sm:py-10">
+          <div>
+            <p className="font-ticket text-xs uppercase tracking-widest text-white/80">
+              Order together · Share a private expiring link
+            </p>
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              Group Orders
+            </h1>
+          </div>
+          {!unauth && groups.length > 0 && (
+            <div className="flex -space-x-2" aria-label="Active group orders">
+              {groups.slice(0, 5).map((g) => (
+                <span
+                  key={g.id}
+                  title={g.title}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80 bg-[var(--chilli)] font-ticket text-xs font-bold text-white"
+                >
+                  {(g.title.trim()[0] ?? 'G').toUpperCase()}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <main className="ui-shell max-w-4xl py-8 sm:py-10">
         {loading ? (
-          <div className="kp-panel-strong mt-6 rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+          <div className="ui-card p-6 font-ticket text-sm text-[var(--ink-muted)]">
             Loading your group orders…
           </div>
         ) : error && !unauth && groups.length === 0 && restaurants.length === 0 ? (
-          <div className="kp-panel-strong mt-6 rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-center">
+          <div className="ui-card border-[var(--chilli)]/40 p-6 text-center">
             <p className="text-sm text-[var(--chilli)]">{error}</p>
             <button
               type="button"
               onClick={() => void loadGroups()}
-              className="mt-3 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+              className="ui-btn-secondary mt-3"
             >
               Retry
             </button>
           </div>
         ) : unauth ? (
-          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-8 text-center shadow-sm">
-            <p className="font-display text-lg font-bold">Log in to host a group order</p>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+          <div className="ui-card p-10 text-center">
+            <p className="font-display text-2xl font-bold">Log in to host a group order</p>
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Friends add items from an expiring share link — only you can preview and approve.
             </p>
-            <Link
-              href="/login"
-              className="mt-4 inline-block rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-            >
-              Log in
-            </Link>
+            <div className="mt-6 flex justify-center gap-3">
+              <Link href="/login" className="ui-btn-primary">
+                Log in
+              </Link>
+              <Link href="/signup" className="ui-btn-secondary">
+                Sign up
+              </Link>
+            </div>
           </div>
         ) : (
           <>
             <form
               onSubmit={onCreate}
-              className="kp-panel-strong ticket-stamp mt-6 space-y-4 rounded-xl border border-[var(--border)] p-5 shadow-sm"
+              className="ui-card space-y-4 p-6"
             >
               <h2 className="font-display text-lg font-bold">Start a Shared Kitchen Ticket</h2>
               <div className="grid gap-3 sm:grid-cols-2">

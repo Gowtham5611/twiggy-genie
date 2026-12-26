@@ -1,17 +1,11 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type { OrderMapStatus } from '@/components/scenes/DeliveryMapScene';
+import { MediaBackdrop } from '@/components/MediaBackdrop';
 import { Navbar } from '@/components/Navbar';
 import { getClientSession } from '@/lib/client-auth';
 import { formatOrderTicketCode } from '@/lib/format-reply';
-
-const DeliveryMapScene = dynamic(
-  () => import('@/components/scenes/DeliveryMapScene').then((m) => m.DeliveryMapScene),
-  { ssr: false },
-);
 
 const PASS_STATES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
 
@@ -168,67 +162,80 @@ export default function OrdersPage() {
     orders.find((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED') ??
     orders[0] ??
     null;
-  const mapStatus: OrderMapStatus = focusedOrder ? focusedOrder.status : 'IDLE';
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <DeliveryMapScene status={mapStatus} etaMinutes={focusedOrder?.eta_minutes ?? null} />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+
+      {/* Rider video header */}
+      <section className="relative flex min-h-[220px] items-end overflow-hidden sm:min-h-[260px]">
+        <MediaBackdrop
+          name="orders"
+          overlayClassName="bg-gradient-to-t from-black/80 via-black/48 to-black/30"
+        />
+        <div className="ui-shell relative z-10 flex flex-wrap items-end justify-between gap-4 py-8 text-white sm:py-10">
           <div>
-            <p className="font-ticket text-xs uppercase tracking-widest text-[var(--turmeric)]">
+            <p className="font-ticket text-xs uppercase tracking-widest text-white/80">
               Live order tracker
             </p>
-            <h1 className="mt-1 font-display text-3xl font-bold">Your Orders</h1>
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              Your Orders
+            </h1>
           </div>
           <div className="flex items-center gap-3">
             {focusedOrder && focusedOrder.status !== 'DELIVERED' && focusedOrder.status !== 'CANCELLED' && (
-              <span className="rounded-full border border-[var(--leaf)]/40 bg-[var(--leaf)]/12 px-3.5 py-1.5 font-ticket text-xs font-bold text-[var(--leaf)]">
+              <span className="rounded-full border border-emerald-400/50 bg-emerald-500/20 px-3.5 py-1.5 font-ticket text-xs font-semibold text-emerald-100 backdrop-blur-sm">
                 Est. arrival: ~{focusedOrder.eta_minutes} min
               </span>
             )}
-            <Link
-              href="/genie"
-              className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-            >
+            <Link href="/genie" className="ui-btn-primary">
               New order →
             </Link>
           </div>
         </div>
+      </section>
 
+      <main className="ui-shell py-8 sm:py-10">
         {loading ? (
-          <div className="kp-panel mt-6 h-40 animate-pulse rounded-xl border border-[var(--border)]" />
+          <div className="ui-card h-44 animate-pulse" />
         ) : unauth ? (
-          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-10 text-center shadow-sm">
-            <p className="font-display text-lg font-bold">Log in to track your orders</p>
-            <Link
-              href="/login"
-              className="mt-4 inline-block rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-            >
-              Log in
-            </Link>
+          <div className="ui-card p-10 text-center">
+            <h2 className="font-display text-2xl font-bold">Log in to track your orders</h2>
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">
+              Sign in to see live 5-step progress, estimated arrival times, and past tickets.
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Link href="/login" className="ui-btn-primary">
+                Log in
+              </Link>
+              <Link href="/signup" className="ui-btn-secondary">
+                Sign up
+              </Link>
+            </div>
           </div>
         ) : error && orders.length === 0 ? (
-          <div className="kp-panel-strong mt-6 rounded-2xl border border-[var(--chilli)]/40 p-8 text-center">
+          <div className="ui-card border-[var(--chilli)]/40 p-8 text-center">
             <p className="font-display text-lg font-bold text-[var(--chilli)]">{error}</p>
             <button
               type="button"
               onClick={() => loadOrders()}
-              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+              className="ui-btn-secondary mt-4"
             >
               Retry
             </button>
           </div>
         ) : orders.length === 0 ? (
-          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-10 text-center shadow-sm">
-            <p className="font-display text-lg font-bold">No tickets on the pass yet</p>
+          <div className="ui-card p-10 text-center">
+            <p className="font-display text-xl font-bold">No orders yet</p>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">
               Place your first order in Genie or Explore to watch live SSE tracking here.
             </p>
+            <Link href="/genie" className="ui-btn-primary mt-5">
+              Order now →
+            </Link>
           </div>
         ) : (
-          <div className="mt-6 space-y-4">
+          <div className="space-y-5">
             {error && (
               <div className="kp-panel rounded-md border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-4 py-2.5 text-sm text-[var(--chilli)]">
                 {error}

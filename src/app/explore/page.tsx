@@ -1,17 +1,12 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
-import { DishArt } from '@/components/DishArt';
+import { CuisinePhoto } from '@/components/CuisinePhoto';
 import { Navbar } from '@/components/Navbar';
 import { getClientSession } from '@/lib/client-auth';
-
-const ExploreParadeScene = dynamic(
-  () => import('@/components/scenes/ExploreParadeScene').then((m) => m.ExploreParadeScene),
-  { ssr: false },
-);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const CUISINES = [
@@ -42,6 +37,7 @@ interface RestaurantItem {
 }
 
 export default function ExplorePage() {
+  const router = useRouter();
   const [city, setCity] = useState('Bengaluru');
   const [cuisine, setCuisine] = useState('');
   const [query, setQuery] = useState('');
@@ -149,62 +145,77 @@ export default function ExplorePage() {
     });
   }, []);
 
+  function surpriseMe() {
+    const safeOpen = restaurants.filter((r) => r.is_open && r.matching_dish_count > 0);
+    if (safeOpen.length === 0) return;
+    const pick = safeOpen[Math.floor(Math.random() * safeOpen.length)]!;
+    router.push(`/restaurants/${pick.id}`);
+  }
+
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <ExploreParadeScene activeCuisine={cuisine} />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="kp-panel flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+      <main className="ui-shell py-10 sm:py-12">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-              Safe menus in {city}
+              Safety-checked menus in {city}
             </p>
-            <h1 className="mt-1 font-display text-3xl font-bold">Explore Restaurants</h1>
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              Explore restaurants
+            </h1>
           </div>
-          <Link
-            href="/genie"
-            className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-          >
-            Ask Genie instead →
-          </Link>
-        </div>
-
-        {/* City-filtered cuisine chips (only cuisines with actual results in this city) */}
-        {cityCuisines.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setCuisine('')}
-              className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
-                cuisine === ''
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
-                  : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)]'
-              }`}
+              disabled={restaurants.filter((r) => r.is_open && r.matching_dish_count > 0).length === 0}
+              onClick={() => surpriseMe()}
+              className="ui-btn-secondary disabled:opacity-45"
             >
-              All ({city})
+              Surprise me within my budget
             </button>
-            {cityCuisines.map((c) => (
+            <Link href="/genie" className="ui-btn-primary">
+              Ask Genie →
+            </Link>
+          </div>
+        </div>
+
+        {/* Sticky filter bar */}
+        <div className="sticky top-[57px] z-20 -mx-4 mt-6 border-b border-[var(--border)] bg-[var(--paper)]/94 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+          {cityCuisines.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
               <button
-                key={c}
                 type="button"
-                onClick={() => setCuisine(c === cuisine ? '' : c)}
-                className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
-                  cuisine === c
-                    ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
-                    : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)] hover:border-[var(--ink)]'
+                onClick={() => setCuisine('')}
+                className={`rounded-full border px-3 py-1 font-ticket text-xs transition ${
+                  cuisine === ''
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                    : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)]'
                 }`}
               >
-                {c}
+                All ({city})
               </button>
-            ))}
-          </div>
-        )}
+              {cityCuisines.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCuisine(c === cuisine ? '' : c)}
+                  className={`rounded-full border px-3 py-1 font-ticket text-xs transition ${
+                    cuisine === c
+                      ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
+                      : 'border-[var(--border)] bg-[var(--paper-elevated)] text-[var(--ink)] hover:border-[var(--ink)]'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {/* Filter bar */}
-        <section
-          aria-label="Filters"
-          className="kp-panel-strong mt-4 grid gap-3 rounded-xl border border-[var(--border)] p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-8"
-        >
+          <section
+            aria-label="Filters"
+            className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-8"
+          >
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -282,6 +293,7 @@ export default function ExplorePage() {
             </label>
           </div>
         </section>
+        </div>
 
         {note && (
           <div className="mt-4 rounded-md border border-[var(--turmeric)]/50 bg-[var(--turmeric)]/10 px-4 py-2.5 text-sm text-[var(--turmeric)]">
@@ -319,46 +331,48 @@ export default function ExplorePage() {
             </p>
           </div>
         ) : (
-          <div className="kp-tilt-stage mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {restaurants.map((r) => (
               <Link
                 key={r.id}
                 href={`/restaurants/${r.id}`}
-                className="kp-card-3d ticket-stamp flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-4"
+                className="group ui-card overflow-hidden hover:-translate-y-0.5 hover:border-[var(--ink)]/35 hover:shadow-md"
               >
-                <div className="flex items-start gap-3">
-                  <DishArt name={r.top_dishes[0]?.name ?? r.name} cuisine={r.cuisine} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="truncate font-display text-base font-bold leading-snug">
-                        {r.name}
-                      </h2>
-                      <span
-                        className={`shrink-0 rounded px-1.5 py-0.5 font-ticket text-[10px] font-bold uppercase ${
-                          r.is_open
-                            ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
-                            : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
-                        }`}
-                      >
-                        {r.is_open ? 'OPEN' : 'CLOSED'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 font-ticket text-[11px] text-[var(--ink-muted)]">
+                <CuisinePhoto cuisine={r.cuisine} showIllustrative className="h-36 w-full">
+                  <span
+                    className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-0.5 font-ticket text-[10px] font-bold uppercase backdrop-blur-sm ${
+                      r.is_open
+                        ? 'bg-emerald-600/85 text-white'
+                        : 'bg-red-700/85 text-white'
+                    }`}
+                  >
+                    {r.is_open ? 'OPEN' : 'CLOSED'}
+                  </span>
+                </CuisinePhoto>
+
+                <div className="flex flex-col justify-between p-4">
+                  <div>
+                    <h2 className="truncate font-display text-lg font-bold leading-snug">
+                      {r.name}
+                    </h2>
+                    <p className="mt-0.5 font-ticket text-xs text-[var(--ink-muted)]">
                       {r.cuisine} · ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
                     </p>
-                    <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-muted)]">
+                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--ink-muted)]">
                       {r.untrusted_description}
                     </p>
                   </div>
-                </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2 font-ticket text-[11px]">
-                  <span className="text-[var(--ink-muted)]">
-                    {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
-                  </span>
-                  {r.top_dishes[0] && (
-                    <span className="font-bold">from ₹{r.top_dishes[0].price}</span>
-                  )}
+                  <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 font-ticket text-xs">
+                    <span className="text-[var(--ink-muted)]">
+                      {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
+                    </span>
+                    {r.top_dishes[0] && (
+                      <span className="font-bold text-[var(--ink)]">
+                        from ₹{r.top_dishes[0].price}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Link>
             ))}

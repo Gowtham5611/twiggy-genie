@@ -1,21 +1,11 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import {
-  AuthSplashArt,
-  FormPeekChef,
-  type HatchMood,
-} from '@/components/scenes/AuthHatchScene';
+import { MediaBackdrop } from '@/components/MediaBackdrop';
 import { Navbar } from '@/components/Navbar';
 import { clearClientSessionCache } from '@/lib/client-auth';
-
-const AuthHatchScene = dynamic(
-  () => import('@/components/scenes/AuthHatchScene').then((m) => m.AuthHatchScene),
-  { ssr: false },
-);
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,7 +13,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [mood, setMood] = useState<HatchMood>('idle');
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -37,16 +26,13 @@ export default function LoginPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setMood('error');
         setError(json.message ?? 'Could not log in.');
         return;
       }
       clearClientSessionCache();
-      setMood('success');
       router.push('/genie');
       router.refresh();
     } catch {
-      setMood('error');
       setError('Network error. Please try again.');
     } finally {
       setLoading(false);
@@ -54,26 +40,38 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden">
-      <AuthHatchScene mood={mood} />
+    <div className="flex min-h-screen flex-col bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:px-6 lg:py-4">
-        <div className="lg:col-span-6">
-          <AuthSplashArt mood={mood} />
+      <main className="grid flex-1 lg:grid-cols-2">
+        {/* Left media panel (laptop) / Top banner (mobile) */}
+        <div className="relative min-h-[210px] overflow-hidden lg:min-h-full">
+          <MediaBackdrop
+            name="auth"
+            overlayClassName="bg-gradient-to-t from-black/80 via-black/45 to-black/30"
+          />
+          <div className="relative z-10 flex h-full flex-col justify-end p-6 text-white sm:p-10 lg:p-14">
+            <p className="font-ticket text-xs uppercase tracking-widest text-white/80">
+              Twiggy Genie
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+              Your tastes, allergies &amp; budget saved safely.
+            </h2>
+            <p className="mt-3 hidden max-w-md text-sm leading-relaxed text-white/80 sm:block">
+              Sign in once — every search, cart add, preview, and MCP tool call verifies
+              your rules on the server.
+            </p>
+          </div>
         </div>
 
-        <div className="lg:col-span-6 lg:mx-auto lg:w-full lg:max-w-md">
-          <FormPeekChef mood={mood} />
-          <div className="animate-sheet-up rounded-t-3xl border border-white/25 bg-[var(--paper-elevated)]/96 p-5 pb-6 shadow-2xl backdrop-blur-md lg:rounded-3xl lg:p-6">
-            <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-              Welcome back
-            </p>
-            <h1 className="mt-0.5 font-display text-2xl font-bold">Log in</h1>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
-              Sign in to order with your saved diet, allergen, and budget guards.
+        {/* Right form panel (laptop) / Bottom sheet (mobile) */}
+        <div className="relative z-10 -mt-6 flex flex-1 items-start justify-center rounded-t-3xl bg-[var(--paper)] px-5 pb-12 pt-8 shadow-2xl lg:mt-0 lg:items-center lg:rounded-none lg:px-12 lg:py-12 lg:shadow-none">
+          <div className="w-full max-w-md">
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">Log in</h1>
+            <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
+              Welcome back. Continue to your safe kitchen pass.
             </p>
 
-            <form onSubmit={onSubmit} className="mt-4 space-y-3.5">
+            <form onSubmit={onSubmit} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="email" className="block text-sm font-medium">
                   Email
@@ -84,7 +82,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-base focus:border-[var(--chilli)] focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] px-3.5 py-2.5 text-base focus:border-[var(--ink)] focus:outline-none"
                   placeholder="you@example.com"
                 />
               </div>
@@ -98,18 +96,13 @@ export default function LoginPage() {
                   type="password"
                   required
                   value={password}
-                  onFocus={() => setMood('password')}
-                  onBlur={() => setMood((m) => (m === 'password' ? 'idle' : m))}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setMood('password');
-                  }}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2 text-base focus:border-[var(--chilli)] focus:outline-none"
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] px-3.5 py-2.5 text-base focus:border-[var(--ink)] focus:outline-none"
                 />
               </div>
 
               {error && (
-                <div className="rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3.5 py-2 text-sm text-[var(--chilli)]">
+                <div className="rounded-lg border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 px-3.5 py-2.5 text-sm text-[var(--chilli)]">
                   {error}
                 </div>
               )}
@@ -117,13 +110,13 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-[var(--chilli)] px-4 py-2.5 text-base font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="ui-btn-primary w-full disabled:opacity-50"
               >
                 {loading ? 'Logging in…' : 'Log in'}
               </button>
             </form>
 
-            <p className="mt-4 text-center text-sm text-[var(--ink-muted)]">
+            <p className="mt-6 text-center text-sm text-[var(--ink-muted)]">
               New to Twiggy Genie?{' '}
               <Link href="/signup" className="font-semibold text-[var(--chilli)] hover:underline">
                 Create an account

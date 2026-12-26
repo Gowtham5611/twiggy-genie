@@ -1,13 +1,7 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
-
-const ConnectRobotScene = dynamic(
-  () => import('@/components/scenes/ConnectRobotScene').then((m) => m.ConnectRobotScene),
-  { ssr: false },
-);
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'] as const;
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
@@ -100,43 +94,104 @@ export default function ConnectPage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <ConnectRobotScene connected={Boolean(token)} />
+    <div className="min-h-screen bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <div className="kp-panel rounded-2xl border border-[var(--border)] px-5 py-4 shadow-sm">
+      <main className="ui-shell space-y-8 py-10 sm:py-14">
+        <header className="max-w-2xl">
           <p className="font-ticket text-xs uppercase tracking-widest text-[var(--chilli)]">
             Remote MCP · Streamable HTTP
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold">Connect Any AI Client</h1>
-          <p className="mt-2 text-sm text-[var(--ink-muted)]">
-            Endpoint: <code className="rounded bg-[var(--paper-elevated)] px-1.5 py-0.5">{mcpUrl}</code>.
-            Generate a fresh isolated test token below and paste the config into MCP Inspector, Cursor, or Claude Desktop.
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            Connect any AI client
+          </h1>
+          <p className="mt-2 text-base text-[var(--ink-muted)]">
+            Endpoint:{' '}
+            <code className="rounded bg-[var(--paper-elevated)] px-1.5 py-0.5 text-sm">
+              {mcpUrl}
+            </code>
+            . Authenticate per user with a bearer token and call all 8 typed ordering tools.
           </p>
-        </div>
+        </header>
 
-        {/* Token generator */}
-        <section className="kp-panel-strong ticket-stamp mt-6 rounded-xl border border-[var(--border)] p-5 shadow-sm">
-          <h2 className="font-display text-lg font-bold">1. Mint a 24-hour Test Token</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {/* Clean animated request-to-reply diagram labelled "Example" */}
+        <section className="ui-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold">Request to reply flow</h2>
+            <span className="rounded-full bg-[var(--turmeric)]/15 px-3 py-0.5 font-ticket text-xs font-semibold uppercase text-[var(--turmeric)]">
+              Example
+            </span>
+          </div>
+
+          <div className="mt-5 grid items-center gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-4">
+              <p className="font-ticket text-[11px] uppercase text-[var(--ink-muted)]">Client</p>
+              <p className="mt-1 font-semibold">Cursor / Claude / Inspector</p>
+              <p className="mt-1 font-ticket text-xs text-[var(--ink-muted)]">
+                Bearer token in header
+              </p>
+            </div>
+            <div className="hidden items-center justify-center md:flex">
+              <span className="conn-flow-dot font-ticket text-lg font-bold text-[var(--chilli)]">
+                →
+              </span>
+            </div>
+            <div className="rounded-xl border border-[var(--leaf)]/40 bg-[var(--leaf)]/10 p-4">
+              <p className="font-ticket text-[11px] uppercase text-[var(--leaf)]">Remote /mcp</p>
+              <p className="mt-1 font-semibold">Safety &amp; Order Services</p>
+              <p className="mt-1 font-ticket text-xs text-[var(--ink-muted)]">
+                Diet · Allergens · Budget · Confirm ID
+              </p>
+            </div>
+            <div className="hidden items-center justify-center md:flex">
+              <span
+                className="conn-flow-dot font-ticket text-lg font-bold text-[var(--leaf)]"
+                style={{ animationDelay: '0.6s' }}
+              >
+                →
+              </span>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--paper)] p-4">
+              <p className="font-ticket text-[11px] uppercase text-[var(--ink-muted)]">Reply</p>
+              <p className="mt-1 font-semibold">Structured JSON result</p>
+              <p className="mt-1 font-ticket text-xs text-[var(--ink-muted)]">
+                Safe dishes or safe alternatives
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Three numbered steps */}
+        <section className="ui-card p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] font-ticket text-xs font-bold text-[var(--paper)]">
+              1
+            </span>
+            <h2 className="font-display text-xl font-bold">Mint a 24-hour test token</h2>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <select
               aria-label="City"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+              className="rounded-lg border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-sm"
             >
               {CITIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>
+                  {c}
+                </option>
               ))}
             </select>
             <select
               aria-label="Diet"
               value={diet}
               onChange={(e) => setDiet(e.target.value)}
-              className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm capitalize"
+              className="rounded-lg border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-sm capitalize"
             >
               {DIETS.map((d) => (
-                <option key={d} value={d}>{d}</option>
+                <option key={d} value={d}>
+                  {d}
+                </option>
               ))}
             </select>
             <input
@@ -145,10 +200,12 @@ export default function ConnectPage() {
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
               placeholder="Budget ₹"
-              className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-3 py-2 text-sm"
+              aria-label="Default budget"
+              className="rounded-lg border border-[var(--border)] bg-[var(--paper)] px-3.5 py-2.5 text-sm"
             />
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+
+          <div className="mt-3 flex flex-wrap gap-2">
             {ALLERGENS.map((a) => {
               const active = allergens.includes(a);
               return (
@@ -156,10 +213,10 @@ export default function ConnectPage() {
                   key={a}
                   type="button"
                   onClick={() => toggleAllergen(a)}
-                  className={`rounded-full px-2.5 py-1 font-ticket text-[11px] ${
+                  className={`rounded-full border px-3 py-1 font-ticket text-xs transition ${
                     active
-                      ? 'bg-[var(--chilli)] text-white'
-                      : 'border border-[var(--border)] text-[var(--ink-muted)]'
+                      ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
+                      : 'border-[var(--border)] bg-[var(--paper)] text-[var(--ink-muted)] hover:border-[var(--ink)]'
                   }`}
                 >
                   {active ? '✕ ' : '+ '}
@@ -168,70 +225,76 @@ export default function ConnectPage() {
               );
             })}
           </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void generateToken()}
-            className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)] disabled:opacity-50"
-          >
-            {loading ? 'Generating…' : 'Generate Test Token'}
-          </button>
 
-          {error && <p className="mt-2 text-sm text-[var(--chilli)]">{error}</p>}
-          {token && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--leaf)]/40 bg-[var(--leaf)]/10 p-3 font-ticket text-xs">
-              <span className="break-all text-[var(--leaf)]">{token}</span>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void generateToken()}
+              className="ui-btn-primary disabled:opacity-50"
+            >
+              {loading ? 'Generating…' : 'Generate test token'}
+            </button>
+            {token && (
               <button
                 type="button"
                 onClick={() => void copyText('token', token)}
-                className="shrink-0 rounded bg-[var(--leaf)] px-2.5 py-1 text-white"
+                className="ui-btn-secondary"
               >
-                {copiedKey === 'token' ? 'Copied!' : 'Copy token'}
+                {copiedKey === 'token' ? 'Copied token' : 'Copy bearer token'}
               </button>
-            </div>
+            )}
+          </div>
+
+          {error && <p className="mt-3 text-sm text-[var(--chilli)]">{error}</p>}
+          {token && (
+            <p className="mt-3 rounded-lg border border-[var(--leaf)]/40 bg-[var(--leaf)]/10 px-3.5 py-2 font-ticket text-xs text-[var(--leaf)]">
+              Fresh token issued (hashed server-side, expires in 24h): {token.slice(0, 12)}…[redacted]
+            </p>
           )}
         </section>
 
-        {/* Client configs */}
-        <section className="mt-6 space-y-4">
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">2. Cursor (<code>.cursor/mcp.json</code>)</h3>
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div className="ui-card p-6">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] font-ticket text-xs font-bold text-[var(--paper)]">
+                  2
+                </span>
+                <h2 className="font-display text-lg font-bold">Cursor config</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => void copyText('cursor', cursorConfig)}
-                className="rounded border border-[var(--border)] px-2.5 py-1 font-ticket text-xs"
+                className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-ticket text-xs font-semibold hover:border-[var(--ink)]"
               >
-                {copiedKey === 'cursor' ? 'Copied!' : 'Copy'}
+                {copiedKey === 'cursor' ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <pre className="mt-2 overflow-x-auto rounded bg-[var(--paper)] p-3 font-ticket text-xs">
+            <pre className="mt-4 overflow-x-auto rounded-xl bg-[var(--paper)] p-4 font-ticket text-xs leading-relaxed text-[var(--ink)]">
               {cursorConfig}
             </pre>
           </div>
 
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">3. Claude Desktop (via <code>mcp-remote</code>)</h3>
+          <div className="ui-card p-6">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] font-ticket text-xs font-bold text-[var(--paper)]">
+                  3
+                </span>
+                <h2 className="font-display text-lg font-bold">Claude Desktop config</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => void copyText('claude', claudeConfig)}
-                className="rounded border border-[var(--border)] px-2.5 py-1 font-ticket text-xs"
+                className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-ticket text-xs font-semibold hover:border-[var(--ink)]"
               >
-                {copiedKey === 'claude' ? 'Copied!' : 'Copy'}
+                {copiedKey === 'claude' ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <pre className="mt-2 overflow-x-auto rounded bg-[var(--paper)] p-3 font-ticket text-xs">
+            <pre className="mt-4 overflow-x-auto rounded-xl bg-[var(--paper)] p-4 font-ticket text-xs leading-relaxed text-[var(--ink)]">
               {claudeConfig}
             </pre>
-          </div>
-
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] p-4 text-sm">
-            <h3 className="font-display text-base font-bold">4. MCP Inspector</h3>
-            <p className="mt-1 text-[var(--ink-muted)]">
-              Run <code>npx @modelcontextprotocol/inspector</code>, choose <strong>Streamable HTTP</strong>,
-              URL <code>{mcpUrl}</code>, and header <code>Authorization: Bearer {displayToken}</code>.
-            </p>
           </div>
         </section>
       </main>

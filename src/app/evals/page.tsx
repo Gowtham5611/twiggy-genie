@@ -1,13 +1,7 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { Navbar } from '@/components/Navbar';
-
-const EvalsJudgeScene = dynamic(
-  () => import('@/components/scenes/EvalsJudgeScene').then((m) => m.EvalsJudgeScene),
-  { ssr: false },
-);
 
 interface EvalIntentRow {
   id: number;
@@ -115,13 +109,9 @@ export default function EvalsPage() {
     tab === 'baseline' && baseline ? baseline : tab === 'v2' && v2 ? v2 : latest;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <EvalsJudgeScene
-        passedCount={active?.task_success_count ?? 0}
-        totalCount={active?.intents_run ?? 0}
-      />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="ui-shell py-10 sm:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)] px-5 py-4 shadow-sm">
           <div>
             <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">

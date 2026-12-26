@@ -1,16 +1,11 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { MediaBackdrop } from '@/components/MediaBackdrop';
 import { Navbar } from '@/components/Navbar';
 import type { Diet } from '@/db/schema';
 import { evaluateDishSafety } from '@/services/safety';
-
-const GroupTableScene = dynamic(
-  () => import('@/components/scenes/GroupTableScene').then((m) => m.GroupTableScene),
-  { ssr: false },
-);
 
 const DIETS: Diet[] = ['veg', 'jain', 'eggetarian', 'nonveg'];
 const ALLERGENS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'] as const;
@@ -131,34 +126,63 @@ export default function GuestGroupPage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <GroupTableScene members={group ? group.items.map((i) => i.guest_name) : []} />
+    <div className="min-h-screen overflow-x-clip bg-[var(--paper)]">
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <section className="relative flex min-h-[180px] items-end overflow-hidden sm:min-h-[210px]">
+        <MediaBackdrop
+          name="group"
+          overlayClassName="bg-gradient-to-t from-black/80 via-black/48 to-black/30"
+        />
+        <div className="ui-shell relative z-10 flex flex-wrap items-end justify-between gap-4 py-6 text-white sm:py-8">
+          <div>
+            <p className="font-ticket text-xs uppercase tracking-widest text-white/80">
+              Shared guest ticket · Only organiser can approve
+            </p>
+            <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+              {group?.title ?? 'Shared Group Order'}
+            </h1>
+          </div>
+          {group && group.items.length > 0 && (
+            <div className="flex -space-x-2" aria-label="Friends at this table">
+              {[...new Set(group.items.map((i) => i.guest_name))].slice(0, 6).map((name) => (
+                <span
+                  key={name}
+                  title={name}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/80 bg-[var(--leaf)] font-ticket text-xs font-bold text-white"
+                >
+                  {(name.trim()[0] ?? 'F').toUpperCase()}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <main className="ui-shell py-8">
         {loading ? (
-          <p className="kp-panel rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
+          <p className="ui-card p-6 font-ticket text-sm text-[var(--ink-muted)]">
             Loading shared ticket…
           </p>
         ) : error || !group ? (
-          <div className="kp-panel-strong rounded-xl border border-[var(--chilli)]/40 bg-[var(--chilli)]/10 p-6 text-sm text-[var(--chilli)]">
+          <div className="ui-card border-[var(--chilli)]/40 p-6 text-sm text-[var(--chilli)]">
             <p>{error ?? 'Group order not found.'}</p>
             <button
               type="button"
               onClick={() => loadGroup()}
-              className="mt-4 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+              className="ui-btn-secondary mt-4"
             >
               Retry
             </button>
           </div>
         ) : (
           <>
-            <div className="kp-panel-strong rounded-xl border border-[var(--border)] p-5 shadow-sm">
+            <div className="ui-card p-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
                     Shared Guest Ticket · Only Organiser Can Approve
                   </p>
-                  <h1 className="mt-1 font-display text-2xl font-bold">{group.title}</h1>
+                  <h2 className="mt-1 font-display text-2xl font-bold">{group.title}</h2>
                   <p className="text-sm text-[var(--ink-muted)]">
                     {group.restaurant.name} ({group.restaurant.cuisine}) · Expires{' '}
                     {new Date(group.expires_at).toLocaleTimeString()}

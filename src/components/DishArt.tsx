@@ -1,5 +1,7 @@
 'use client';
 
+import { AVAILABLE_CUISINE_PHOTOS, cuisineSlug } from '@/lib/media-manifest';
+
 interface DishArtProps {
   name: string;
   cuisine?: string;
@@ -7,114 +9,71 @@ interface DishArtProps {
   blocked?: boolean;
 }
 
-function classify(name: string, cuisine?: string): 'dosa' | 'biryani' | 'noodles' | 'chaat' | 'dessert' | 'seafood' | 'healthy' | 'curry' {
+const KIND_GRADIENT: Record<string, string> = {
+  'south-indian': 'from-[#2a4a33] via-[#3c5e3a] to-[#7a5a26]',
+  'north-indian': 'from-[#5c2519] via-[#8c351e] to-[#b56724]',
+  chinese: 'from-[#3a1f1d] via-[#73231f] to-[#a84f22]',
+  biryani: 'from-[#4d2f18] via-[#804a1e] to-[#c07f2a]',
+  'street-food': 'from-[#4a2b1d] via-[#7a3c22] to-[#ad6c2a]',
+  desserts: 'from-[#4a2630] via-[#753543] to-[#b06d5c]',
+  healthy: 'from-[#1f4232] via-[#2f6348] to-[#688f59]',
+  seafood: 'from-[#1b3648] via-[#24536a] to-[#3f7c8a]',
+};
+
+function classifySlug(name: string, cuisine?: string): string {
+  if (cuisine) {
+    const cSlug = cuisineSlug(cuisine);
+    if (cSlug in KIND_GRADIENT) return cSlug;
+  }
   const s = `${name} ${cuisine ?? ''}`.toLowerCase();
-  if (/dosa|idli|uttapam|vada|south indian/.test(s)) return 'dosa';
+  if (/dosa|idli|uttapam|vada|south indian/.test(s)) return 'south-indian';
   if (/biryani|pulao|rice/.test(s)) return 'biryani';
-  if (/noodle|hakka|manchurian|chinese|schezwan|fried rice/.test(s)) return 'noodles';
-  if (/puri|chaat|bhel|dabeli|vada pav|street food/.test(s)) return 'chaat';
-  if (/jamun|brownie|cake|custard|kulfi|halwa|rasmalai|chikki|dessert|sweet/.test(s)) return 'dessert';
+  if (/noodle|hakka|manchurian|chinese|schezwan|fried rice/.test(s)) return 'chinese';
+  if (/puri|chaat|bhel|dabeli|vada pav|street food/.test(s)) return 'street-food';
+  if (/jamun|brownie|cake|custard|kulfi|halwa|rasmalai|chikki|dessert|sweet/.test(s)) return 'desserts';
   if (/prawn|fish|shrimp|crab|seafood|lobster/.test(s)) return 'seafood';
   if (/salad|bowl|healthy|soup|upma/.test(s)) return 'healthy';
-  return 'curry';
+  return 'north-indian';
+}
+
+function monogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]?.[0] ?? 'T'}${words[1]?.[0] ?? 'G'}`.toUpperCase();
+  return (words[0] ?? 'TG').slice(0, 2).toUpperCase();
 }
 
 export function DishArt({ name, cuisine, size = 'sm', blocked = false }: DishArtProps) {
-  const kind = classify(name, cuisine);
-  const dim = size === 'md' ? 'h-14 w-14' : 'h-11 w-11';
-  const bg =
-    kind === 'dosa'
-      ? '#f3e2be'
-      : kind === 'biryani'
-        ? '#f6d7a7'
-        : kind === 'noodles'
-          ? '#f2d0c4'
-          : kind === 'chaat'
-            ? '#d9ebd9'
-            : kind === 'dessert'
-              ? '#f5d9df'
-              : kind === 'seafood'
-                ? '#d7e7ef'
-                : kind === 'healthy'
-                  ? '#d6ebd8'
-                  : '#f2dac1';
+  const slug = classifySlug(name, cuisine);
+  const dim = size === 'md' ? 'h-14 w-14 text-sm' : 'h-11 w-11 text-xs';
+  const grad = KIND_GRADIENT[slug] ?? 'from-[#332722] via-[#593a2a] to-[#875a35]';
+  const hasPhoto = Boolean(AVAILABLE_CUISINE_PHOTOS[slug]);
 
   return (
     <div
       aria-hidden="true"
-      className={`flex ${dim} shrink-0 items-center justify-center rounded-lg border border-[var(--border)] ${
-        blocked ? 'grayscale opacity-60' : ''
+      className={`relative flex ${dim} shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/15 bg-gradient-to-br ${grad} font-display font-bold tracking-wide text-white shadow-inner ${
+        blocked ? 'opacity-55 grayscale' : ''
       }`}
-      style={{ backgroundColor: bg }}
     >
-      <svg viewBox="0 0 48 48" className="h-8 w-8" fill="none">
-        {kind === 'dosa' && (
-          <>
-            <ellipse cx="24" cy="31" rx="18" ry="8" fill="#1e5e39" opacity="0.22" />
-            <path d="M8 29 L37 15 L39 21 L12 34 Z" fill="#c98521" stroke="#1b1917" strokeWidth="1.8" strokeLinejoin="round" />
-            <circle cx="15" cy="19" r="3.2" fill="#f7f1e5" stroke="#1b1917" strokeWidth="1.5" />
-            <circle cx="24" cy="16" r="2.8" fill="#b8291e" stroke="#1b1917" strokeWidth="1.4" />
-          </>
-        )}
-        {kind === 'biryani' && (
-          <>
-            <path d="M9 24 C9 34 15 38 24 38 C33 38 39 34 39 24 Z" fill="#b8291e" stroke="#1b1917" strokeWidth="1.8" />
-            <ellipse cx="24" cy="24" rx="15" ry="5" fill="#f2b84b" stroke="#1b1917" strokeWidth="1.8" />
-            <path d="M18 16 Q19 12 18 9 M24 15 Q25 11 24 8 M30 16 Q31 12 30 9" stroke="#1b1917" strokeWidth="1.6" strokeLinecap="round" opacity="0.55" />
-            <circle cx="21" cy="23" r="1.4" fill="#1e5e39" />
-            <circle cx="28" cy="24" r="1.4" fill="#b8291e" />
-          </>
-        )}
-        {kind === 'noodles' && (
-          <>
-            <path d="M10 24 C10 34 16 38 24 38 C32 38 38 34 38 24 Z" fill="#1b1917" stroke="#1b1917" strokeWidth="1.5" />
-            <path d="M13 24 Q18 18 24 23 T35 23" stroke="#f0b34f" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M15 26 Q21 21 27 25 T34 25" stroke="#f7f1e5" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M29 10 L17 20 M34 12 L20 21" stroke="#b8291e" strokeWidth="2" strokeLinecap="round" />
-          </>
-        )}
-        {kind === 'chaat' && (
-          <>
-            <circle cx="17" cy="25" r="7.5" fill="#d99a3e" stroke="#1b1917" strokeWidth="1.7" />
-            <circle cx="30" cy="24" r="7.5" fill="#d99a3e" stroke="#1b1917" strokeWidth="1.7" />
-            <circle cx="24" cy="31" r="7" fill="#c98521" stroke="#1b1917" strokeWidth="1.7" />
-            <circle cx="17" cy="24" r="2.2" fill="#1e5e39" />
-            <circle cx="30" cy="23" r="2.2" fill="#b8291e" />
-          </>
-        )}
-        {kind === 'dessert' && (
-          <>
-            <ellipse cx="24" cy="33" rx="15" ry="5" fill="#fffaf0" stroke="#1b1917" strokeWidth="1.6" />
-            <circle cx="19" cy="26" r="6" fill="#6b341c" stroke="#1b1917" strokeWidth="1.6" />
-            <circle cx="29" cy="26" r="6" fill="#7c3d22" stroke="#1b1917" strokeWidth="1.6" />
-            <circle cx="24" cy="20" r="6" fill="#8b4728" stroke="#1b1917" strokeWidth="1.6" />
-            <circle cx="24" cy="14" r="1.8" fill="#1e5e39" />
-          </>
-        )}
-        {kind === 'seafood' && (
-          <>
-            <path d="M13 28 C12 18 24 12 33 17 C36 19 36 24 31 25 C27 25 25 22 21 24 C18 26 19 31 25 32" stroke="#b8291e" strokeWidth="4.5" strokeLinecap="round" fill="none" />
-            <circle cx="31" cy="18" r="1.4" fill="#1b1917" />
-            <path d="M11 33 L37 33" stroke="#1b1917" strokeWidth="1.6" strokeLinecap="round" opacity="0.5" />
-          </>
-        )}
-        {kind === 'healthy' && (
-          <>
-            <path d="M9 24 C9 34 15 38 24 38 C33 38 39 34 39 24 Z" fill="#fffaf0" stroke="#1b1917" strokeWidth="1.8" />
-            <circle cx="18" cy="22" r="5" fill="#1e5e39" stroke="#1b1917" strokeWidth="1.4" />
-            <circle cx="28" cy="21" r="5" fill="#63c18c" stroke="#1b1917" strokeWidth="1.4" />
-            <circle cx="24" cy="18" r="3" fill="#b8291e" stroke="#1b1917" strokeWidth="1.2" />
-          </>
-        )}
-        {kind === 'curry' && (
-          <>
-            <path d="M10 23 C10 34 16 38 24 38 C32 38 38 34 38 23 Z" fill="#c98521" stroke="#1b1917" strokeWidth="1.8" />
-            <ellipse cx="24" cy="23" rx="14" ry="4.5" fill="#b8291e" stroke="#1b1917" strokeWidth="1.8" />
-            <path d="M21 22 Q24 20 27 22" stroke="#f7f1e5" strokeWidth="1.8" strokeLinecap="round" />
-            <circle cx="19" cy="23" r="1.6" fill="#1e5e39" />
-          </>
-        )}
-      </svg>
+      {hasPhoto ? (
+        <img
+          src={`/media/explore-${slug}.jpg`}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <>
+          <span
+            className="absolute inset-0 opacity-45"
+            style={{
+              background:
+                'radial-gradient(circle at 25% 22%, rgba(255,225,180,0.4), transparent 58%)',
+            }}
+          />
+          <span className="relative drop-shadow-sm">{monogram(name)}</span>
+        </>
+      )}
     </div>
   );
 }

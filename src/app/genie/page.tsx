@@ -1,19 +1,13 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CartSheet, type SheetCartState } from '@/components/CartSheet';
 import { ChatMarkdown } from '@/components/ChatMarkdown';
 import { DishArt } from '@/components/DishArt';
-import type { KitchenSceneState } from '@/components/LivingKitchen';
+import { MediaBackdrop } from '@/components/MediaBackdrop';
 import { Navbar } from '@/components/Navbar';
 import { getClientSession } from '@/lib/client-auth';
-
-const LivingKitchen = dynamic(
-  () => import('@/components/LivingKitchen').then((m) => m.LivingKitchen),
-  { ssr: false },
-);
 import { UserAvatar } from '@/components/UserAvatar';
 import { VoiceControls, speakReplyIfSupported } from '@/components/VoiceControls';
 import { WokLoader3D } from '@/components/WokLoader3D';
@@ -656,52 +650,47 @@ export default function GeniePage() {
       (restrictions.maxEtaMinutes !== null && restrictions.maxEtaMinutes !== undefined));
 
   const lastTool = liveTools[liveTools.length - 1];
-  const genieKitchenState: KitchenSceneState = placedOrder
-    ? 'approved_placed'
-    : activeToolLabel && /search|menu|restaurant/i.test(activeToolLabel)
-      ? 'searching'
-      : activeToolLabel && /safety|check/i.test(activeToolLabel)
-        ? 'safety_check'
-        : activeToolLabel && /updating|cart/i.test(activeToolLabel)
-          ? 'added_to_cart'
-          : lastTool?.isError
-            ? 'safety_check'
-            : pendingPreview
-              ? 'preview'
-              : cart && cart.items.length > 0
-                ? 'added_to_cart'
-                : 'idle';
+  const liveStatusText = placedOrder
+    ? 'Order placed — track live on Orders'
+    : activeToolLabel
+      ? activeToolLabel
+      : lastTool?.isError
+        ? 'Checking safety alternatives'
+        : pendingPreview
+          ? 'Preview ready — approve to place'
+          : cart && cart.items.length > 0
+            ? 'Ticket updated'
+            : 'Ready to search menus';
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--paper)]">
       <Navbar />
-      <LivingKitchen state={genieKitchenState} mode="background" />
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <MediaBackdrop
+          name="genie"
+          overlayClassName="bg-black/68"
+        />
+      </div>
 
       {loading ? (
         <main className="relative z-10 mx-auto max-w-lg px-6 py-16 font-ticket text-sm text-[var(--ink)]">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/85 px-5 py-4 backdrop-blur-md">
+          <div className="ui-card px-5 py-4 shadow-lg">
             Loading kitchen pass…
           </div>
         </main>
       ) : unauth ? (
-        <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-4 pb-20 lg:justify-center lg:items-end lg:px-8 lg:pb-8">
-          <div className="w-full max-w-md rounded-2xl border border-dashed border-[var(--border)] bg-[var(--paper-elevated)]/90 p-6 text-center shadow-xl backdrop-blur-md">
+        <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-20 lg:pb-8">
+          <div className="ui-card w-full max-w-md p-8 text-center shadow-2xl">
             <h1 className="font-display text-2xl font-bold">Log in to order with Genie</h1>
             <p className="mt-2 text-sm text-[var(--ink-muted)]">
               Genie connects to our remote <code>/mcp</code> server using your personal token so
               your diet, allergen, and budget guards are enforced on every tool call.
             </p>
-            <div className="mt-5 flex justify-center gap-3">
-              <Link
-                href="/login"
-                className="rounded-md bg-[var(--ink)] px-5 py-2 text-sm font-semibold text-[var(--paper)]"
-              >
+            <div className="mt-6 flex justify-center gap-3">
+              <Link href="/login" className="ui-btn-primary">
                 Log in
               </Link>
-              <Link
-                href="/signup"
-                className="rounded-md border border-[var(--border)] bg-[var(--paper)] px-5 py-2 text-sm font-semibold"
-              >
+              <Link href="/signup" className="ui-btn-secondary">
                 Sign up
               </Link>
             </div>
@@ -709,27 +698,23 @@ export default function GeniePage() {
         </main>
       ) : (
         <>
-          {peekKitchen && (
-            <button
-              type="button"
-              onClick={() => setPeekKitchen(false)}
-              className="fixed bottom-[4.8rem] right-3 z-30 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 py-2 font-ticket text-xs font-semibold text-[var(--paper)] shadow-lg lg:hidden"
-            >
-              Back to chat
-            </button>
-          )}
           <main
-            className={`relative z-10 mx-auto grid min-h-0 w-full max-w-[1440px] flex-1 gap-3 overflow-hidden px-3 pb-[4.5rem] pt-2 transition-opacity duration-300 sm:px-5 lg:grid-cols-[minmax(250px,28%)_minmax(0,1fr)_310px] lg:gap-4 lg:py-3 xl:grid-cols-[minmax(430px,35%)_minmax(0,1fr)_320px] ${
-              peekKitchen ? 'pointer-events-none opacity-0 lg:pointer-events-auto lg:opacity-100' : 'opacity-100'
-            }`}
+            className="relative z-10 mx-auto grid min-h-0 w-full max-w-[1280px] flex-1 gap-4 overflow-hidden px-3 pb-[4.5rem] pt-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:py-4"
           >
-            {/* Open left viewing window so chef, window, stove & action stay visible beside panels on laptop */}
-            <div className="pointer-events-none hidden lg:block" aria-hidden="true" />
-            {/* Center: Frosted Streaming Genie Chat (ONLY messages scroll; navbar & input stay pinned) */}
-            <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)]/84 shadow-lg backdrop-blur-md">
+            {/* Center: Solid readable Genie Chat (ONLY messages scroll; navbar & input stay pinned) */}
+            <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)] shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
                 <div>
-                  <h1 className="font-display text-xl font-bold">Genie Order Desk</h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-display text-lg font-bold sm:text-xl">Genie Order Desk</h1>
+                    <span
+                      data-testid="genie-status-line"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--leaf)]/12 px-2.5 py-0.5 font-ticket text-[10px] font-semibold text-[var(--leaf)]"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--leaf)]" />
+                      {liveStatusText}
+                    </span>
+                  </div>
                   <p className="text-xs text-[var(--ink-muted)]">
                     Safety checked before every order · You approve first
                   </p>
@@ -737,16 +722,9 @@ export default function GeniePage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setPeekKitchen(true)}
-                    className="rounded-md border border-[var(--border)] bg-[var(--paper)]/80 px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)] lg:hidden"
-                  >
-                    Peek kitchen
-                  </button>
-                  <button
-                    type="button"
                     aria-expanded={historyOpen}
                     onClick={() => setHistoryOpen((v) => !v)}
-                    className="rounded-md border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)] lg:hidden"
+                    className="rounded-lg border border-[var(--border)] px-2.5 py-1 font-ticket text-[11px] font-medium hover:bg-[var(--paper)] lg:hidden"
                   >
                     Tickets ({conversations.length})
                   </button>
