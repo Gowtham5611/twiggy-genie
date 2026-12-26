@@ -28,7 +28,7 @@ export default async function HomePage() {
   const availableCuisines = await getAvailableCuisines();
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
+    <div className="relative min-h-screen overflow-x-clip">
       <HomeStreetScene />
       <Navbar />
       <main className="relative z-10 mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import { BottomTabs } from '@/components/BottomTabs';
+import { Footer } from '@/components/Footer';
 import { PwaRegister } from '@/components/PwaRegister';
 import './globals.css';
 
@@ -57,6 +58,7 @@ export default function RootLayout({
       <body className="kp-bottom-pad relative min-h-screen antialiased">
         <PwaRegister />
         {children}
+        <Footer />
         <BottomTabs />
       </body>
     </html>
