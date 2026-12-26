@@ -161,50 +161,65 @@ export default function ExplorePage() {
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold">Explore Restaurants</h1>
           </div>
-          <Link
-            href="/genie"
-            className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-          >
-            Ask Genie instead →
-          </Link>
-        </div>
-
-        {/* City-filtered cuisine chips (only cuisines with actual results in this city) */}
-        {cityCuisines.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setCuisine('')}
-              className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
-                cuisine === ''
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
-                  : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)]'
-              }`}
+              onClick={() => {
+                const openMatches = restaurants.filter((r) => r.is_open && r.matching_dish_count > 0);
+                const pick = openMatches[Math.floor(Math.random() * openMatches.length)] ?? restaurants[0];
+                if (pick) window.location.href = `/restaurants/${pick.id}`;
+              }}
+              disabled={restaurants.length === 0}
+              className="rounded-md border border-[var(--border)] bg-[var(--paper-elevated)] px-4 py-2 text-sm font-semibold hover:border-[var(--ink)] disabled:opacity-45"
             >
-              All ({city})
+              Surprise me within my budget
             </button>
-            {cityCuisines.map((c) => (
+            <Link
+              href="/genie"
+              className="rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
+            >
+              Ask Genie instead →
+            </Link>
+          </div>
+        </div>
+
+        {/* Sticky Filter & Cuisine Bar (brought from premium-ui layout!) */}
+        <div className="sticky top-[57px] z-20 -mx-4 mt-4 border-b border-[var(--border)]/70 bg-[var(--paper)]/90 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-xl sm:border">
+          {cityCuisines.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label={`Cuisines available in ${city}`}>
               <button
-                key={c}
                 type="button"
-                onClick={() => setCuisine(c === cuisine ? '' : c)}
+                onClick={() => setCuisine('')}
                 className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
-                  cuisine === c
-                    ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
-                    : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)] hover:border-[var(--ink)]'
+                  cuisine === ''
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                    : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)]'
                 }`}
               >
-                {c}
+                All ({city})
               </button>
-            ))}
-          </div>
-        )}
+              {cityCuisines.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCuisine(c === cuisine ? '' : c)}
+                  className={`rounded-full border px-3 py-1 font-ticket text-xs backdrop-blur-sm ${
+                    cuisine === c
+                      ? 'border-[var(--chilli)] bg-[var(--chilli)] text-white'
+                      : 'border-[var(--border)] bg-[var(--paper-elevated)]/88 text-[var(--ink)] hover:border-[var(--ink)]'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {/* Filter bar */}
-        <section
-          aria-label="Filters"
-          className="kp-panel-strong mt-4 grid gap-3 rounded-xl border border-[var(--border)] p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-8"
-        >
+          {/* Filter controls */}
+          <section
+            aria-label="Filters"
+            className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-8"
+          >
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -282,6 +297,7 @@ export default function ExplorePage() {
             </label>
           </div>
         </section>
+        </div>
 
         {note && (
           <div className="mt-4 rounded-md border border-[var(--turmeric)]/50 bg-[var(--turmeric)]/10 px-4 py-2.5 text-sm text-[var(--turmeric)]">
@@ -324,41 +340,48 @@ export default function ExplorePage() {
               <Link
                 key={r.id}
                 href={`/restaurants/${r.id}`}
-                className="kp-card-3d ticket-stamp flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--paper-elevated)] p-4"
+                className="kp-card-3d group flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--paper-elevated)]/95 shadow-sm"
               >
-                <div className="flex items-start gap-3">
-                  <DishArt name={r.top_dishes[0]?.name ?? r.name} cuisine={r.cuisine} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="truncate font-display text-base font-bold leading-snug">
-                        {r.name}
-                      </h2>
-                      <span
-                        className={`shrink-0 rounded px-1.5 py-0.5 font-ticket text-[10px] font-bold uppercase ${
-                          r.is_open
-                            ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
-                            : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
-                        }`}
-                      >
-                        {r.is_open ? 'OPEN' : 'CLOSED'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 font-ticket text-[11px] text-[var(--ink-muted)]">
-                      {r.cuisine} · ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
+                {/* Illustrated food header band (uses real DishArt illustration, NEVER an empty gradient!) */}
+                <div className="relative flex h-28 items-center justify-between bg-gradient-to-br from-[var(--paper)] via-[var(--paper-elevated)] to-[var(--border)]/45 px-5">
+                  <DishArt name={r.top_dishes[0]?.name ?? r.name} cuisine={r.cuisine} size="md" />
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-ticket text-[10px] font-bold uppercase ${
+                        r.is_open
+                          ? 'bg-[var(--leaf)]/15 text-[var(--leaf)]'
+                          : 'bg-[var(--chilli)]/15 text-[var(--chilli)]'
+                      }`}
+                    >
+                      {r.is_open ? 'OPEN' : 'CLOSED'}
+                    </span>
+                    <span className="font-ticket text-[11px] font-semibold text-[var(--ink-muted)]">
+                      ★ {r.rating.toFixed(1)} · ~{r.eta_minutes}m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <div>
+                    <h2 className="truncate font-display text-lg font-bold leading-snug group-hover:text-[var(--chilli)]">
+                      {r.name}
+                    </h2>
+                    <p className="mt-0.5 font-ticket text-xs text-[var(--ink-muted)]">
+                      {r.cuisine}
                     </p>
                     <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-muted)]">
                       {r.untrusted_description}
                     </p>
                   </div>
-                </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2 font-ticket text-[11px]">
-                  <span className="text-[var(--ink-muted)]">
-                    {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
-                  </span>
-                  {r.top_dishes[0] && (
-                    <span className="font-bold">from ₹{r.top_dishes[0].price}</span>
-                  )}
+                  <div className="mt-3 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-2.5 font-ticket text-xs">
+                    <span className="text-[var(--ink-muted)]">
+                      {r.matching_dish_count} safe dish{r.matching_dish_count === 1 ? '' : 'es'}
+                    </span>
+                    {r.top_dishes[0] && (
+                      <span className="font-bold">from ₹{r.top_dishes[0].price}</span>
+                    )}
+                  </div>
                 </div>
               </Link>
             ))}
