@@ -57,7 +57,12 @@ export default function GroupOrganiserPage() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 9000);
     try {
-      const sess = await getClientSession();
+      const sess = await Promise.race([
+        getClientSession(),
+        new Promise<never>((_, reject) =>
+          window.setTimeout(() => reject(new DOMException('Session check timed out.', 'AbortError')), 6000),
+        ),
+      ]);
       if (!sess.authenticated) {
         setUnauth(true);
         return;
