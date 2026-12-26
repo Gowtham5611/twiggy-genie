@@ -76,11 +76,18 @@ Why does the confirmation ID live in code, not in the LLM?
 
 ---
 
-## 5. Ask vs Act Logic (`src/agent/genie.ts`)
+## 5. Ask vs Act Logic, Provider Fallback & Quick Mode (`src/agent/genie.ts`)
 
 - **Act immediately** when the request has enough detail to search (dish, cuisine, diet, budget, ETA, restaurant).
-- **Ask exactly ONE clarifying question** when genuinely ambiguous (e.g., `"something nice"`, or `"make it two"` with an **empty** cart).
-- **Live cart summary on every turn:** Genie calls MCP `view_cart` before building the system prompt so `"make it two"` (when qty is already `1`) calls `add_to_cart(qty: 1)` instead of asking blindly, and `"swap the paneer"` sees the exact current `dish_id` and `spice_level`.
+- **Ask exactly ONE clarifying question** when genuinely ambiguous (e.g., `"order dinner for me"`, or `"make it two"` with an **empty** cart).
+- **Live cart summary on every turn:** Genie calls MCP `view_cart` before building the system prompt so `"make it two"` (when qty is already `1`) updates cleanly and `"swap the paneer"` sees the exact current `dish_id` and `spice_level`.
+- **Provider Fallback Chain (`40s` total budget, `10s` reserved for Quick Mode):**
+  1. **Groq (`openai/gpt-oss-120b`)** — primary (live verified `200`).
+  2. **OpenRouter (`openrouter/free`)** — secondary free tier (live verified `200`).
+  3. **Gemini (`gemini-3.5-flash-lite`)** — tertiary (currently returns `401 UNAUTHENTICATED / ACCESS_TOKEN_TYPE_UNSUPPORTED` on the current key).
+  4. **Cloudflare Workers AI** — skipped cleanly when unkeyed.
+  5. **Quick Mode (no AI)** — deterministic code parser calling the **exact same `/mcp` tools** (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`) with **identical safety, diet, allergen, budget, ETA, and approval rules**. Never places an order automatically!
+- **Never fallback after a cart mutation:** if a provider errors *after* mutating the cart, Genie does NOT retry/fallback on a second provider — preventing duplicate cart additions.
 - **Refuse & offer alternatives:** when a dish violates safety or doesn't exist (e.g., `"Spice House 7"` in intent #6, or Biryani in Pune), explain honestly and suggest safe open alternatives.
 
 ---
