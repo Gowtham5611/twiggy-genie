@@ -200,14 +200,25 @@ export default function OrdersPage() {
         {loading ? (
           <div className="kp-panel mt-6 h-40 animate-pulse rounded-xl border border-[var(--border)]" />
         ) : unauth ? (
-          <div className="kp-panel-strong mt-6 rounded-2xl border border-dashed border-[var(--border)] p-10 text-center shadow-sm">
-            <p className="font-display text-lg font-bold">Log in to track your orders</p>
-            <Link
-              href="/login"
-              className="mt-4 inline-block rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-semibold text-[var(--paper)]"
-            >
-              Log in
-            </Link>
+          <div className="kp-panel-strong mt-6 rounded-2xl border border-[var(--border)] p-10 text-center shadow-sm">
+            <h2 className="font-display text-2xl font-bold">Log in to track your orders</h2>
+            <p className="mt-2 text-sm text-[var(--ink-muted)]">
+              Sign in to see live 5-step progress, estimated arrival times, and past kitchen tickets.
+            </p>
+            <div className="mt-5 flex justify-center gap-3">
+              <Link
+                href="/login"
+                className="rounded-lg bg-[var(--chilli)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-lg border border-[var(--border)] bg-[var(--paper-elevated)] px-5 py-2.5 text-sm font-semibold hover:border-[var(--ink)]"
+              >
+                Sign up
+              </Link>
+            </div>
           </div>
         ) : error && orders.length === 0 ? (
           <div className="kp-panel-strong mt-6 rounded-2xl border border-[var(--chilli)]/40 p-8 text-center">

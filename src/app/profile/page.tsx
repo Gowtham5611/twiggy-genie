@@ -213,7 +213,7 @@ export default function ProfilePage() {
         avatarVersion={avatarVersion}
       />
       <Navbar />
-      <main className="relative z-10 mx-auto max-w-xl px-6 py-10">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-10 sm:px-6">
         {loading ? (
           <p className="kp-panel rounded-xl border border-[var(--border)] p-6 font-ticket text-sm text-[var(--ink-muted)]">
             Loading profile…
@@ -251,33 +251,75 @@ export default function ProfilePage() {
             </div>
           </div>
         ) : (
-          <div className="kp-panel-strong rounded-2xl border border-[var(--border)] p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left column: Avatar & Safety Summary */}
+            <aside className="kp-panel-strong h-fit rounded-2xl border border-[var(--border)] p-6 shadow-sm lg:col-span-4">
+              <div className="flex flex-col items-center text-center">
                 <div className="kp-avatar-wave shrink-0">
                   <UserAvatar
                     preset={profile.avatar_preset}
                     hasUpload={profile.has_avatar_upload}
-                    size={56}
+                    size={84}
                     cacheKey={avatarVersion}
                   />
                 </div>
-                <div>
-                  <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
-                    Safety Profile
-                  </p>
-                  <h1 className="mt-0.5 font-display text-2xl font-bold">{profile.name || 'Your Profile'}</h1>
-                  <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
-                </div>
+                <h1 className="mt-3 font-display text-2xl font-bold">{profile.name || 'Your Profile'}</h1>
+                <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
+
+                <dl className="mt-5 w-full space-y-2.5 border-t border-[var(--border)] pt-4 text-left font-ticket text-xs">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">Diet</dt>
+                    <dd className="rounded bg-[var(--leaf)]/15 px-2 py-0.5 font-bold uppercase text-[var(--leaf)]">
+                      {profile.diet}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">City</dt>
+                    <dd className="font-semibold">{profile.city}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--ink-muted)]">Default budget</dt>
+                    <dd className="font-semibold">
+                      {profile.default_budget ? `₹${profile.default_budget}` : 'None'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--ink-muted)]">Blocked allergens</dt>
+                    <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                      {profile.allergens.length === 0 ? (
+                        <span className="text-[var(--ink-muted)]">None selected</span>
+                      ) : (
+                        profile.allergens.map((a) => (
+                          <span
+                            key={a}
+                            className="rounded-full bg-[var(--chilli)]/15 px-2 py-0.5 font-semibold text-[var(--chilli)]"
+                          >
+                            {a}
+                          </span>
+                        ))
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="mt-6 w-full rounded-md border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)]/10"
+                >
+                  Log out
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onLogout}
-                className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--chilli)] hover:bg-[var(--chilli)]/10"
-              >
-                Log out
-              </button>
-            </div>
+            </aside>
+
+            {/* Right column: Settings Form */}
+            <div className="kp-panel-strong rounded-2xl border border-[var(--border)] p-6 shadow-sm lg:col-span-8">
+              <div className="border-b border-[var(--border)] pb-3">
+                <p className="font-ticket text-xs uppercase tracking-widest text-[var(--leaf)]">
+                  Safety Profile
+                </p>
+                <h2 className="mt-0.5 font-display text-2xl font-bold">Safety &amp; delivery</h2>
+              </div>
 
             <div className="mt-5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--paper)]/75 p-3.5">
               <p className="font-ticket text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
@@ -446,6 +488,7 @@ export default function ProfilePage() {
                 {saving ? 'Saving…' : 'Save safety profile'}
               </button>
             </form>
+            </div>
           </div>
         )}
       </main>
