@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navbar } from '@/components/Navbar';
+import { getClientSession } from '@/lib/client-auth';
 
 const GroupTableScene = dynamic(
   () => import('@/components/scenes/GroupTableScene').then((m) => m.GroupTableScene),
@@ -56,6 +57,11 @@ export default function GroupOrganiserPage() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 9000);
     try {
+      const sess = await getClientSession();
+      if (!sess.authenticated) {
+        setUnauth(true);
+        return;
+      }
       const gRes = await fetch('/api/groups', { signal: controller.signal, cache: 'no-store' });
       if (gRes.status === 401) {
         setUnauth(true);

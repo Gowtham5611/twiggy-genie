@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { OrderMapStatus } from '@/components/scenes/DeliveryMapScene';
 import { Navbar } from '@/components/Navbar';
+import { getClientSession } from '@/lib/client-auth';
 import { formatOrderTicketCode } from '@/lib/format-reply';
 
 const DeliveryMapScene = dynamic(
@@ -74,8 +75,13 @@ export default function OrdersPage() {
     setError(null);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12_000);
-    fetch('/api/orders', { signal: controller.signal })
-      .then(async (res) => {
+    getClientSession()
+      .then(async (sess) => {
+        if (!sess.authenticated) {
+          setUnauth(true);
+          return;
+        }
+        const res = await fetch('/api/orders', { signal: controller.signal });
         if (res.status === 401) {
           setUnauth(true);
           return;
