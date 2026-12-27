@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { jsonSchema, stepCountIs, streamText, tool, type ModelMessage } from 'ai';
 import { isClearApproval, shouldAutoApproveText } from '@/agent/approval-parser';
+import { decideAskOrAct } from '@/agent/ask-or-act';
 import {
   DEFAULT_CLOUDFLARE_MODEL,
   DEFAULT_GEMINI_MODEL,
@@ -19,7 +20,7 @@ import { parseChatRestrictions } from '@/agent/restrictions-parser';
 import type { UserRow } from '@/db/schema';
 import { AppError } from '@/lib/errors';
 import { stripDishIds } from '@/lib/format-reply';
-import { maxSubtotalForBudget } from '@/services/cart.service';
+import { maxSubtotalForBudget, viewCart } from '@/services/cart.service';
 import {
   clearPendingPreview,
   getConversationMessages,
@@ -686,6 +687,83 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
   const modelMessages: ModelMessage[] = sanitizeModelMessages(historyRows.slice(-16));
   console.info(`[genie-step] conv=${conv.id} step=history_loaded count=${modelMessages.length} ms=${Date.now() - startedAt}`);
 
+  // 4b. Deterministic Ask-or-Act decision in code BEFORE calling any LLM or Quick Mode.
+  const prevAssistantMsg = [...historyRows].reverse().find((r) => r.role === 'assistant');
+  const lastAssistantAskedQuestion = Boolean(
+    prevAssistantMsg &&
+      /\?\s*$/.test(prevAssistantMsg.content.trim()) &&
+      !/stamp to place order|review the kitchen ticket/i.test(prevAssistantMsg.content),
+  );
+  const hasPriorDishInTrace = historyRows.some((r) => {
+    const tr = (r.toolTrace ?? []) as ToolTraceEntry[];
+    if (!Array.isArray(tr)) return false;
+    return tr.some((e) => {
+      if (e.isError) return false;
+      const out = e.output as Record<string, any> | null;
+      return (
+        (e.tool === 'search_restaurants' && Boolean(out?.restaurants?.[0]?.top_dishes?.[0]?.dish_id)) ||
+        (e.tool === 'get_menu' && Array.isArray(out?.menu) && out.menu.length > 0)
+      );
+    });
+  });
+  let hasCartItems = false;
+  if (!params.selectedDishId) {
+    try {
+      const quickCart = await viewCart(params.user, {
+        diet: tightenDiet(params.user.diet, restrictions.overrideDiet),
+        allergens: [...(params.user.allergens ?? []), ...restrictions.extraAllergens],
+      });
+      hasCartItems = quickCart.items.length > 0;
+    } catch {
+      hasCartItems = false;
+    }
+  }
+  const askOrAct = decideAskOrAct({
+    message: params.message,
+    hasCartItems,
+    hasPriorDishReference: hasPriorDishInTrace,
+    lastAssistantAskedQuestion,
+    hasPendingPreview: hasPending,
+    selectedDishId: Boolean(params.selectedDishId),
+  });
+  console.info(
+    `[genie-ask-or-act] conv=${conv.id} action=${askOrAct.action} reason=${askOrAct.reason} clues=${askOrAct.clues.join(',') || 'none'}`,
+  );
+
+  if (askOrAct.action === 'GREET' || askOrAct.action === 'ASK') {
+    const directReply = askOrAct.action === 'GREET' ? askOrAct.reply : askOrAct.question;
+    await saveConversationMessage({
+      conversationId: conv.id,
+      role: 'assistant',
+      content: directReply,
+      toolTrace: [],
+    });
+    emit({ type: 'delta', text: directReply });
+    const directResult: GenieTurnResult = {
+      conversation_id: conv.id,
+      reply: directReply,
+      model_used: 'code-ask-or-act',
+      fallback_used: false,
+      tool_trace: [],
+      restrictions,
+      pending_preview: hasPending
+        ? {
+            confirmation_id: restrictions.pendingConfirmationId,
+            requires_high_value_ack: restrictions.pendingRequiresHighValueAck,
+            total: restrictions.pendingTotal,
+            cart_hash: restrictions.pendingCartHash,
+          }
+        : null,
+      placed_order: null,
+      cart: null,
+      usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+      latency_ms: Date.now() - startedAt,
+      approval_handled_by_code: false,
+    };
+    emit({ type: 'done', result: directResult });
+    return directResult;
+  }
+
   // 5. Connect to our own /mcp server as a real MCP client with the user's bearer token
   emit({ type: 'status', label: 'Connecting to MCP…' });
   const mcpClient = await connectUserMcpClient(params.mcpUrl, params.bearerToken);
@@ -877,12 +955,16 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
       }
     }
 
-    const systemPrompt = buildSystemPrompt(
+    const systemPrompt = `${buildSystemPrompt(
       params.user,
       restrictions,
       parsedRestrictions.thirdPartyNotes,
       latestCart,
-    );
+    )}${
+      askOrAct.forceSearch
+        ? `\nAsk-or-act decision: ACT (${askOrAct.reason}). Do NOT ask another clarifying question — call search_restaurants now and suggest safe options.`
+        : ''
+    }`;
 
     const allConfigured = buildProviderChain(process.env);
     const providers =

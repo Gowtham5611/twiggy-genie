@@ -38,7 +38,7 @@ describe('P1.6: Groq fallback works live when Gemini fails', () => {
         user: row!,
         bearerToken: token,
         mcpUrl: 'https://twiggy-genie-theta-swart.vercel.app/mcp',
-        message: 'something nice',
+        message: 'Find a veg paneer dish under 400',
       });
       expect(turn.model_used).toBe(DEFAULT_GROQ_MODEL);
       expect(turn.reply.length).toBeGreaterThan(5);
