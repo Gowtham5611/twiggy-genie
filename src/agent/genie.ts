@@ -730,8 +730,8 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     `[genie-ask-or-act] conv=${conv.id} action=${askOrAct.action} reason=${askOrAct.reason} clues=${askOrAct.clues.join(',') || 'none'}`,
   );
 
-  if (askOrAct.action === 'GREET' || askOrAct.action === 'ASK') {
-    const directReply = askOrAct.action === 'GREET' ? askOrAct.reply : askOrAct.question;
+  if (askOrAct.action === 'GREET' || askOrAct.action === 'DECLINE' || askOrAct.action === 'ASK') {
+    const directReply = askOrAct.action === 'ASK' ? askOrAct.question : askOrAct.reply;
     await saveConversationMessage({
       conversationId: conv.id,
       role: 'assistant',

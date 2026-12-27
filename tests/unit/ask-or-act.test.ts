@@ -147,4 +147,29 @@ describe('ask-or-act deterministic pre-LLM router', () => {
     expect(decideAskOrAct({ ...baseCtx, message: 'track my order' }).action).toBe('ACT');
     expect(decideAskOrAct({ ...baseCtx, message: 'cancel my order' }).action).toBe('ACT');
   });
+
+  it('21. DECLINEs politely (no search, no question) on English refusals after a question', () => {
+    for (const msg of ['no thanks', 'no, do not add anything', 'no thank you', 'never mind', "don't add anything"]) {
+      const d = decideAskOrAct({ ...baseCtx, message: msg, lastAssistantAskedQuestion: true });
+      expect(d.action).toBe('DECLINE');
+      if (d.action === 'DECLINE') expect(d.reply).not.toContain('?');
+    }
+  });
+
+  it('22. DECLINEs politely (no search, no question) on Hinglish refusals after a question', () => {
+    for (const msg of ['nahi chahiye', 'rehne do', 'mat karo', 'abhi nahi', 'nahi bhai']) {
+      const d = decideAskOrAct({ ...baseCtx, message: msg, lastAssistantAskedQuestion: true });
+      expect(d.action).toBe('DECLINE');
+      if (d.action === 'DECLINE') expect(d.reply).not.toContain('?');
+    }
+  });
+
+  it('23. Runs operational commands cleanly (forceSearch=false) even after a question', () => {
+    for (const msg of ['cancel my order', 'track my order', 'view my cart']) {
+      const d = decideAskOrAct({ ...baseCtx, message: msg, lastAssistantAskedQuestion: true });
+      expect(d.action).toBe('ACT');
+      expect(d.reason).toBe('operational_command');
+      if (d.action === 'ACT') expect(d.forceSearch).toBe(false);
+    }
+  });
 });

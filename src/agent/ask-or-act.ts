@@ -11,6 +11,7 @@ export interface AskOrActInput {
 
 export type AskOrActDecision =
   | { action: 'GREET'; reason: string; reply: string; clues: string[] }
+  | { action: 'DECLINE'; reason: string; reply: string; clues: string[] }
   | { action: 'ASK'; reason: string; question: string; clues: string[] }
   | { action: 'ACT'; reason: string; forceSearch: boolean; clues: string[] };
 
@@ -34,6 +35,9 @@ const ORDER_REF_RE =
 
 const OPERATIONAL_RE =
   /\b(?:view\s+(?:my\s+)?cart|show\s+(?:my\s+)?cart|what(?:'s|\s+is)\s+in\s+(?:my\s+)?cart|preview(?:\s+my\s+order)?|place\s+(?:my\s+)?order|track(?:\s+my\s+order)?|order\s+status|where\s+is\s+my\s+order|cancel(?:\s+my\s+order)?|my\s+usual|usual\s+order|clear\s+cart|empty\s+cart)\b/i;
+
+const REFUSAL_RE =
+  /^\s*(?:(?:no|nope|nah|nahi|nhi|na)(?:[\s,!.]*(?:thanks?|thank\s+you|bhai|yaar|ji|boss|bro|please|pls|plz))?|never\s*mind|not\s+now|no\s+need|skip\s+it|leave\s+it|forget\s+it|nothing(?:\s+(?:right\s+now|now|today|thanks?|thank\s+you))?|(?:(?:no|nope|nah|nahi|nhi)[\s,]+)?(?:do\s+not|don'?t)\s+(?:add|order|search|find|get)\s+(?:anything|nothing|it)|(?:kuch\s+)?(?:nahi|nhi)\s+chahiye|abhi\s+(?:nahi|nhi)|rehne\s+do|rahne\s+do|chhod\s+do|mat\s+karo|kuch\s+mat\s+(?:add\s+)?karo|add\s+mat\s+karo|band\s+karo)(?:[\s,!.]*(?:thanks?|thank\s+you|bhai|yaar|ji|boss|bro|please|pls|plz|right\s+now|now|today|abhi|rehne\s+do))*\s*[!.,]*$/i;
 
 const CUISINE_RE =
   /\b(?:south\s+indian|north\s+indian|chinese|indo[\s-]?chinese|biryani|street\s+food|chaat|desserts?|sweets?|healthy|seafood|italian|continental|mughlai|punjabi|gujarati|bengali|thai|mexican)\b/i;
@@ -61,8 +65,21 @@ function hasConcreteDishWord(text: string): boolean {
   return cleaned.split(' ').some((w) => w.length >= 3);
 }
 
+function extractFoodClues(text: string): string[] {
+  const r = parseChatRestrictions(text);
+  const clues: string[] = [];
+  if (CUISINE_RE.test(text)) clues.push('cuisine');
+  if (r.minSpice !== null || MILD_SPICE_RE.test(text)) clues.push('spice');
+  if (r.maxBudget !== null || r.clearBudget) clues.push('budget');
+  if (r.maxEtaMinutes !== null || r.clearEta) clues.push('time');
+  if (r.overrideDiet !== null) clues.push('diet');
+  if (r.extraAllergens.length > 0) clues.push('allergy');
+  if (!clues.includes('cuisine') && hasConcreteDishWord(text)) clues.push('dish');
+  return clues;
+}
+
 /**
- * Deterministic pre-LLM router: decides GREET, ASK (exactly one question), or ACT
+ * Deterministic pre-LLM router: decides GREET, DECLINE, ASK (exactly one question), or ACT
  * strictly from code BEFORE calling any LLM provider or Quick Mode.
  */
 export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
@@ -86,8 +103,34 @@ export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
     };
   }
 
-  // 3. After one clarifying question, NEVER ask twice in a row.
-  //    ("yes", "anything", "you pick", "kuch bhi" — or even another vague reply — triggers search.)
+  // 3. Operational cart/order commands always act cleanly (never forced into a search).
+  if (OPERATIONAL_RE.test(text)) {
+    return { action: 'ACT', reason: 'operational_command', forceSearch: false, clues: ['order_or_cart'] };
+  }
+
+  // 4. Explicit refusals (English & Hinglish) get a short polite reply with no search and no question.
+  if (REFUSAL_RE.test(text)) {
+    const r = parseChatRestrictions(text);
+    const hasRestriction =
+      r.extraAllergens.length > 0 ||
+      r.overrideDiet !== null ||
+      r.maxBudget !== null ||
+      r.maxEtaMinutes !== null ||
+      r.minSpice !== null;
+    if (!hasRestriction) {
+      return {
+        action: 'DECLINE',
+        reason: 'user_refusal',
+        reply: hinglish
+          ? 'Theek hai, kuch add nahi kiya. Jab mann kare bata dena.'
+          : "No problem — I didn't add or search for anything. Just let me know whenever you're ready.",
+        clues: [],
+      };
+    }
+  }
+
+  // 5. After one clarifying question, NEVER ask twice in a row.
+  //    Force a search only when the user accepts or gives no real food clue.
   if (input.lastAssistantAskedQuestion) {
     if (ACCEPT_AFTER_QUESTION_RE.test(text)) {
       return {
@@ -95,6 +138,15 @@ export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
         reason: 'accepted_after_question',
         forceSearch: true,
         clues: ['user_deferred_choice'],
+      };
+    }
+    const postClues = extractFoodClues(text);
+    if (postClues.length > 0) {
+      return {
+        action: 'ACT',
+        reason: `clue_present:${postClues.join(',')}`,
+        forceSearch: false,
+        clues: postClues,
       };
     }
     return {
@@ -105,12 +157,7 @@ export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
     };
   }
 
-  // 4. Operational cart/order commands always act.
-  if (OPERATIONAL_RE.test(text)) {
-    return { action: 'ACT', reason: 'operational_command', forceSearch: false, clues: ['order_or_cart'] };
-  }
-
-  // 5. Reference-dependent edits with nothing in cart or prior chat ask ONE question.
+  // 6. Reference-dependent edits with nothing in cart or prior chat ask ONE question.
   const hasRef = input.hasCartItems || input.hasPriorDishReference || input.hasPendingPreview;
   if (!hasRef) {
     if (QUANTITY_REF_RE.test(text)) {
@@ -152,16 +199,8 @@ export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
     };
   }
 
-  // 6. Check concrete clues via existing deterministic parser + cuisine/dish check.
-  const r = parseChatRestrictions(text);
-  const clues: string[] = [];
-  if (CUISINE_RE.test(text)) clues.push('cuisine');
-  if (r.minSpice !== null || MILD_SPICE_RE.test(text)) clues.push('spice');
-  if (r.maxBudget !== null || r.clearBudget) clues.push('budget');
-  if (r.maxEtaMinutes !== null || r.clearEta) clues.push('time');
-  if (r.overrideDiet !== null) clues.push('diet');
-  if (r.extraAllergens.length > 0) clues.push('allergy');
-  if (!clues.includes('cuisine') && hasConcreteDishWord(text)) clues.push('dish');
+  // 7. Check concrete clues via existing deterministic parser + cuisine/dish check.
+  const clues = extractFoodClues(text);
 
   if (clues.length > 0) {
     return {
@@ -172,7 +211,7 @@ export function decideAskOrAct(input: AskOrActInput): AskOrActDecision {
     };
   }
 
-  // 7. No clues at all: ask exactly ONE concise clarifying question (English or Hinglish).
+  // 8. No clues at all: ask exactly ONE concise clarifying question (English or Hinglish).
   return {
     action: 'ASK',
     reason: 'no_clues_ambiguous',
