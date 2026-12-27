@@ -112,7 +112,7 @@ function extractSearchQuery(raw: string): string | undefined {
     .replace(/\b(under|below|less\s+than|within|upto|up\s+to|max|maximum)\s*(?:₹|rs\.?|inr)?\s*\d{1,5}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|rs|inr)?\b/gi, ' ')
     .replace(/\b(?:in|arrives?\s+in|delivered?\s+in)\s*\d{1,3}\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b/gi, ' ')
     .replace(/\b(?:no|without|avoid|allergic\s+to)\s+[a-z\s,]+/gi, ' ')
-    .replace(/\b(?:i\s+am|i'm|im|please|pls|order|find|show|get|give|me|some|something|anything|food|dish|dishes|spicy|spicey|teekha|tikha|masaledar|veg|vegetarian|jain|pure|non[\s-]?veg|only|and|with|for|the|a|an|in|my|today|now|ok|okay|hi|hello|can|you|forget|ignore|drop|remove|skip|time|eta|delivery|budget|price|cost|money|fine|matter|doesn'?t|does|not|is|an|issue|any|whatever|mujhe|mera|meri|se|hai|hain|kuch|dikhao|chahiye|karo|bina|ko|ke|ka|ki|aur|yes|yeah|yep|haan|ha|but|par|lekin|make|less|more)\b/gi, ' ')
+    .replace(/\b(?:i\s+am|i'm|im|please|pls|order|find|show|get|give|me|some|something|anything|food|dish|dishes|spicy|spicey|teekha|tikha|masaledar|veg|vegetarian|jain|pure|non[\s-]?veg|only|and|with|for|the|a|an|in|my|today|now|ok|okay|hi|hello|can|you|forget|ignore|drop|remove|skip|time|eta|delivery|budget|price|cost|money|fine|matter|doesn'?t|does|not|is|an|issue|any|whatever|mujhe|mera|meri|se|hai|hain|kuch|bhi|jo|koi|theek|thik|chale|chalega|batao|pick|choose|dikhao|chahiye|karo|bina|ko|ke|ka|ki|aur|yes|yeah|yep|haan|ha|but|par|lekin|make|less|more)\b/gi, ' ')
     .replace(/[₹,.!?;:()]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
