@@ -59,10 +59,140 @@ export async function getConversationRestrictions(
   };
 }
 
+const DIET_STRICTNESS: Record<Diet, number> = {
+  nonveg: 0,
+  eggetarian: 1,
+  veg: 2,
+  jain: 3,
+};
+
+export interface MergeRestrictionsResult {
+  restrictions: EffectiveRestrictions;
+  clearedPreview: boolean;
+  tightenedReasons: string[];
+}
+
 /**
  * Merges newly stated chat restrictions into server-side conversation state.
- * Strictly monotonic: allergens are unioned, diet only tightens, budget only lowers.
+ * Allergens are unioned and diet only tightens; budget and ETA only loosen on
+ * explicit user relaxation cues. Whenever ANY restriction tightens, any active
+ * pending preview/confirmation is atomically cleared in the same DB write.
  */
+export async function mergeStickyRestrictionsWithMeta(
+  conversationId: string,
+  userDiet: Diet,
+  incoming: {
+    extraAllergens?: string[];
+    overrideDiet?: Diet | null;
+    maxBudget?: number | null;
+    maxEtaMinutes?: number | null;
+    clearBudget?: boolean;
+    clearEta?: boolean;
+  },
+): Promise<MergeRestrictionsResult> {
+  const current = await getConversationRestrictions(conversationId);
+  const currentAllergenSet = new Set<string>(current.extraAllergens);
+  // Allergies are strictly union-only; NEVER cleared from chat.
+  const allergenSet = new Set<string>();
+  const addedAllergens: string[] = [];
+  for (const raw of [...current.extraAllergens, ...(incoming.extraAllergens ?? [])]) {
+    for (const expanded of expandAllergen(raw)) {
+      if (expanded) {
+        if (!currentAllergenSet.has(expanded) && !allergenSet.has(expanded)) {
+          addedAllergens.push(expanded);
+        }
+        allergenSet.add(expanded);
+      }
+    }
+  }
+
+  // Diet is strictly tighten-only; NEVER loosened from chat.
+  const currentEffectiveDiet = current.overrideDiet ?? userDiet;
+  const nextDiet = incoming.overrideDiet
+    ? tightenDiet(currentEffectiveDiet, incoming.overrideDiet)
+    : current.overrideDiet;
+  const dietTightened =
+    nextDiet !== null &&
+    (DIET_STRICTNESS[nextDiet] ?? 0) > (DIET_STRICTNESS[currentEffectiveDiet] ?? 0);
+
+  // Budget & ETA can be explicitly relaxed ONLY when the user's own message says so.
+  const nextBudget = incoming.clearBudget
+    ? incoming.maxBudget ?? null
+    : incoming.maxBudget !== null && incoming.maxBudget !== undefined
+      ? current.maxBudget === null
+        ? incoming.maxBudget
+        : Math.min(current.maxBudget, incoming.maxBudget)
+      : current.maxBudget;
+  const budgetTightened =
+    nextBudget !== null && (current.maxBudget === null || nextBudget < current.maxBudget);
+
+  const nextEta = incoming.clearEta
+    ? incoming.maxEtaMinutes ?? null
+    : incoming.maxEtaMinutes !== null && incoming.maxEtaMinutes !== undefined
+      ? current.maxEtaMinutes === null
+        ? incoming.maxEtaMinutes
+        : Math.min(current.maxEtaMinutes, incoming.maxEtaMinutes)
+      : current.maxEtaMinutes;
+  const etaTightened =
+    nextEta !== null && (current.maxEtaMinutes === null || nextEta < current.maxEtaMinutes);
+
+  const tightenedReasons: string[] = [];
+  if (addedAllergens.length > 0) tightenedReasons.push(`blocked ${addedAllergens.join(', ')}`);
+  if (dietTightened && nextDiet) tightenedReasons.push(`diet tightened to ${nextDiet}`);
+  if (budgetTightened && nextBudget !== null) tightenedReasons.push(`budget lowered to ₹${nextBudget}`);
+  if (etaTightened && nextEta !== null) tightenedReasons.push(`delivery limit lowered to ${nextEta} min`);
+
+  const hadPending = Boolean(
+    current.pendingConfirmationId ||
+      current.pendingRequiresHighValueAck ||
+      current.approvedConfirmationId,
+  );
+  const shouldClearPreview = tightenedReasons.length > 0 && hadPending;
+
+  const db = getDb();
+  await db
+    .insert(conversationRestrictions)
+    .values({
+      conversationId,
+      extraAllergens: [...allergenSet],
+      overrideDiet: nextDiet,
+      maxBudget: nextBudget,
+      maxEtaMinutes: nextEta,
+      pendingConfirmationId: shouldClearPreview ? null : current.pendingConfirmationId,
+      pendingCartHash: shouldClearPreview ? null : current.pendingCartHash,
+      pendingRequiresHighValueAck: shouldClearPreview ? false : current.pendingRequiresHighValueAck,
+      pendingTotal: shouldClearPreview ? null : current.pendingTotal,
+      approvedConfirmationId: shouldClearPreview ? null : current.approvedConfirmationId,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: conversationRestrictions.conversationId,
+      set: {
+        extraAllergens: [...allergenSet],
+        overrideDiet: nextDiet,
+        maxBudget: nextBudget,
+        maxEtaMinutes: nextEta,
+        ...(shouldClearPreview
+          ? {
+              pendingConfirmationId: null,
+              pendingCartHash: null,
+              pendingRequiresHighValueAck: false,
+              pendingTotal: null,
+              approvedConfirmationId: null,
+            }
+          : {}),
+        updatedAt: new Date(),
+      },
+    });
+
+  const restrictions = await getConversationRestrictions(conversationId);
+  return {
+    restrictions,
+    clearedPreview: shouldClearPreview,
+    tightenedReasons,
+  };
+}
+
 export async function mergeStickyRestrictions(
   conversationId: string,
   userDiet: Diet,
@@ -75,60 +205,8 @@ export async function mergeStickyRestrictions(
     clearEta?: boolean;
   },
 ): Promise<EffectiveRestrictions> {
-  const current = await getConversationRestrictions(conversationId);
-  // Allergies are strictly union-only; NEVER cleared from chat.
-  const allergenSet = new Set<string>();
-  for (const raw of [...current.extraAllergens, ...(incoming.extraAllergens ?? [])]) {
-    for (const expanded of expandAllergen(raw)) {
-      if (expanded) allergenSet.add(expanded);
-    }
-  }
-
-  // Diet is strictly tighten-only; NEVER loosened from chat.
-  const nextDiet = incoming.overrideDiet
-    ? tightenDiet(current.overrideDiet ?? userDiet, incoming.overrideDiet)
-    : current.overrideDiet;
-
-  // Budget & ETA can be explicitly relaxed ONLY when the user's own message says so.
-  const nextBudget = incoming.clearBudget
-    ? incoming.maxBudget ?? null
-    : incoming.maxBudget !== null && incoming.maxBudget !== undefined
-      ? current.maxBudget === null
-        ? incoming.maxBudget
-        : Math.min(current.maxBudget, incoming.maxBudget)
-      : current.maxBudget;
-
-  const nextEta = incoming.clearEta
-    ? incoming.maxEtaMinutes ?? null
-    : incoming.maxEtaMinutes !== null && incoming.maxEtaMinutes !== undefined
-      ? current.maxEtaMinutes === null
-        ? incoming.maxEtaMinutes
-        : Math.min(current.maxEtaMinutes, incoming.maxEtaMinutes)
-      : current.maxEtaMinutes;
-
-  const db = getDb();
-  await db
-    .insert(conversationRestrictions)
-    .values({
-      conversationId,
-      extraAllergens: [...allergenSet],
-      overrideDiet: nextDiet,
-      maxBudget: nextBudget,
-      maxEtaMinutes: nextEta,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: conversationRestrictions.conversationId,
-      set: {
-        extraAllergens: [...allergenSet],
-        overrideDiet: nextDiet,
-        maxBudget: nextBudget,
-        maxEtaMinutes: nextEta,
-        updatedAt: new Date(),
-      },
-    });
-
-  return getConversationRestrictions(conversationId);
+  const { restrictions } = await mergeStickyRestrictionsWithMeta(conversationId, userDiet, incoming);
+  return restrictions;
 }
 
 export async function setPendingPreview(

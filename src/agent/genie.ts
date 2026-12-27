@@ -25,7 +25,7 @@ import {
   getConversationMessages,
   getConversationRestrictions,
   getOrCreateConversation,
-  mergeStickyRestrictions,
+  mergeStickyRestrictionsWithMeta,
   saveConversationMessage,
   setPendingPreview,
   type EffectiveRestrictions,
@@ -408,15 +408,28 @@ export async function approvePendingPreview(params: {
   const toolTrace: ToolTraceEntry[] = [];
 
   const hasPendingHighValue = restrictions.pendingRequiresHighValueAck === true;
-  const targetConfirmationId = params.confirmationId ?? restrictions.pendingConfirmationId;
+  const activeConfirmationId = restrictions.pendingConfirmationId;
 
-  if (!hasPendingHighValue && !targetConfirmationId) {
+  if (!hasPendingHighValue && !activeConfirmationId) {
     throw new AppError(
       'NO_PENDING_PREVIEW',
-      'There is no active order preview to approve. Ask Genie to preview your cart first.',
+      'There is no active order preview to approve. Your limits may have changed or the preview expired — ask Genie to preview your cart again.',
       400,
     );
   }
+  if (
+    !hasPendingHighValue &&
+    params.confirmationId &&
+    activeConfirmationId &&
+    params.confirmationId !== activeConfirmationId
+  ) {
+    throw new AppError(
+      'STALE_CONFIRMATION',
+      'That order preview is no longer active. Please preview your cart again before approving.',
+      409,
+    );
+  }
+  const targetConfirmationId = activeConfirmationId;
 
   const mcpClient = await connectUserMcpClient(params.mcpUrl, params.bearerToken);
   try {
@@ -596,10 +609,26 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
     content: params.message,
   });
 
-  // 2. Deterministically extract & persist sticky restrictions BEFORE calling the LLM
+  // 2. Deterministically extract & persist sticky restrictions BEFORE calling the LLM.
+  //    If any restriction tightened, any pending preview is cleared atomically in DB.
   const parsedRestrictions = parseChatRestrictions(params.message);
-  const restrictions = await mergeStickyRestrictions(conv.id, params.user.diet, parsedRestrictions);
+  const {
+    restrictions,
+    clearedPreview,
+    tightenedReasons,
+  } = await mergeStickyRestrictionsWithMeta(conv.id, params.user.diet, parsedRestrictions);
   emit({ type: 'meta', conversation_id: conv.id, restrictions });
+  if (clearedPreview) {
+    emit({
+      type: 'preview',
+      preview: {
+        confirmation_id: null,
+        requires_high_value_ack: false,
+        total: null,
+        cart_hash: null,
+      },
+    });
+  }
 
   // 3. Check for clear standalone approval handled purely by code.
   // Voice transcripts are NEVER allowed to auto-approve — require physical button press.
@@ -1068,6 +1097,13 @@ export async function runGenieTurn(params: RunGenieParams): Promise<GenieTurnRes
 
     // Strip raw internal dish/restaurant IDs from saved user-facing reply text.
     reply = stripDishIds(reply);
+    if (clearedPreview && !pendingPreview) {
+      const notice = `I updated your limits (${tightenedReasons.join(', ')}) and cleared the previous order preview. Please ask me to preview again before approving.`;
+      if (!/preview\s+again/i.test(reply)) {
+        reply = `${notice}\n\n${reply}`.trim();
+        emit({ type: 'delta', text: `\n\n${notice}` });
+      }
+    }
 
     await saveConversationMessage({
       conversationId: conv.id,
